@@ -1,5 +1,5 @@
 // Network first, so updates arrive at once; the saved copy is used offline.
-const CACHE='planner27-v3';
+const CACHE='planner27-v4';
 const FILES=['./','index.html','css/style.css','js/config.js','js/util.js','js/store.js','js/sync.js','js/whoop.js','js/views.js','js/athlete.js','js/app.js','vendor/supabase.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','fonts/gabarito-latin-wght-normal.woff2','fonts/instrument-sans-latin-wght-normal.woff2'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('planner27-')&&x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
