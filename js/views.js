@@ -14,7 +14,7 @@ const ICON = {
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 // The first four also sit in the phone's bottom bar.
-const NAV = [['home','home','Home'],['train','train','Train'],['fuel','fuel','Fuel'],['habits','habits','Habits'],['recovery','recovery','Recovery'],['day','today','Day'],['month','month','Month'],['year','year','Year'],['goals','goals','Goals'],['journal','journal','Journal'],['stats','stats','Stats'],['settings','settings','Settings']];
+const NAV = [['home','home','Dashboard'],['train','train','Train'],['fuel','fuel','Fuel'],['habits','habits','Habits'],['recovery','recovery','Recovery'],['day','today','Day'],['month','month','Month'],['year','year','Year'],['goals','goals','Goals'],['journal','journal','Journal'],['stats','stats','Stats'],['settings','settings','Settings']];
 
 // Each month's emblem has as many petals as the month's number.
 function emblem(m){
@@ -198,6 +198,6 @@ function vSettings(){
       <label class="fld">Appearance<select data-change="theme"><option value="">Same as device</option><option value="light" ${th==='light'?'selected':''}>Light</option><option value="dark" ${th==='dark'?'selected':''}>Dark</option></select></label></section>
     <section class="panel"><h2>Backup</h2><p>Save everything to a file, or bring back an earlier backup.</p><div class="row">${btn('export','','Export backup')}<label class="btn">Restore backup<input type="file" accept=".json,application/json" data-change="import" class="vh"></label>${btn('print','','Print year')}</div></section>
     ${DEMO?'':'<section class="panel"><h2>Look around</h2><p>See how the planner looks after a few months of use. Your own data is not touched.</p><a class="btn" href="?demo#/year">Open sample year</a></section>'}
-    <section class="panel"><h2>Keyboard shortcuts</h2><p class="keys"><span><kbd>O</kbd> Home</span><span><kbd>R</kbd> Recovery</span><span><kbd>W</kbd> Training week</span><span><kbd>F</kbd> Fuel</span><span><kbd>T</kbd> Day</span><span><kbd>Y</kbd> Year</span><span><kbd>M</kbd> Month</span><span><kbd>H</kbd> Habits</span><span><kbd>N</kbd> New event</span><span><kbd>/</kbd> Search</span><span><kbd>←</kbd> <kbd>→</kbd> Previous or next</span></p></section></div>`;
+    <section class="panel"><h2>Keyboard shortcuts</h2><p class="keys"><span><kbd>O</kbd> Dashboard</span><span><kbd>R</kbd> Recovery</span><span><kbd>W</kbd> Training week</span><span><kbd>F</kbd> Fuel</span><span><kbd>T</kbd> Day</span><span><kbd>Y</kbd> Year</span><span><kbd>M</kbd> Month</span><span><kbd>H</kbd> Habits</span><span><kbd>N</kbd> New event</span><span><kbd>/</kbd> Search</span><span><kbd>←</kbd> <kbd>→</kbd> Previous or next</span></p></section></div>`;
 }
 const STATUS={off:['On this device','' ],guest:['Sign in to sync',''],expired:['Sign in again to sync',''],syncing:['Syncing…','Syncing now.'],synced:['Synced','Everything is synced.'],offline:['Offline','You are offline. Changes will sync later.'],error:['Sync problem','The last sync failed. It will try again within a minute.']};

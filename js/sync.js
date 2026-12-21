@@ -98,7 +98,7 @@ const Sync = {
     const left=Store.dirty().length, go=async()=>{
       const me=Store.owner;
       await this.sb.auth.signOut({scope:'local'});
-      this.user=null; Whoop.state='unknown'; Whoop.msg=''; Store.forget(me); Store.load('guest'); this.state='guest'; location.hash='#/year'; renderAll(); toast('Signed out');
+      this.user=null; Whoop.state='unknown'; Whoop.msg=Whoop.err=''; Store.forget(me); Store.load('guest'); this.state='guest'; location.hash='#/year'; renderAll(); toast('Signed out');
     };
     if(left) confirmBox('Sign out with unsynced changes?',`${plural(left,'change')} could not be sent yet and will be lost if you sign out now.`,'Sign out anyway',go,true);
     else await go();

@@ -142,6 +142,13 @@ textarea{resize:vertical}input:focus,select:focus,textarea:focus{outline:0;borde
 .sets{border:0;padding:0;margin:0 0 12px}.sets legend{font-weight:600;font-size:.9rem;padding:0}.srow{display:grid;grid-template-columns:minmax(0,1fr) 58px 58px 72px;gap:6px;margin-bottom:6px}.srow input{margin:0!important;padding:8px!important}.srow.lab{font-size:.8125rem;color:var(--mute);margin:4px 0 2px}
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px;margin-bottom:6px}.chk input{width:22px;height:22px;accent-color:var(--c)}code{overflow-wrap:anywhere;background:var(--soft);padding:2px 6px;border-radius:6px}
 
+/* dashboard */
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.dash .panel{margin:0}.dash .full{grid-column:1/-1}.dash .panel>h2{min-height:36px}.sub2{margin:16px 0 4px}
+.tiles.six{grid-template-columns:repeat(6,minmax(0,1fr))}a.tile{text-decoration:none}a.tile:hover{box-shadow:inset 0 0 0 2px var(--ink)}.six .tile strong{font-size:2.2rem}.tile em{font-style:normal;font-size:.55em;color:var(--mute)}.six .tile{padding:14px 16px}.six .tile span{font-size:.9rem}
+.strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}.strip a{text-decoration:none;border-radius:14px;padding:10px;background:var(--soft)}.strip a:hover,.strip .now{box-shadow:inset 0 0 0 2.5px var(--ink)}.strip b,.strip small{display:block}.strip small,.strip em{color:var(--mute);font-style:normal}.strip span{display:grid;gap:4px;margin-top:8px;font-size:.875rem}.wk{display:flex;gap:4px;align-items:center;font-style:normal;font-weight:600;padding:4px 8px;border-radius:8px;background:color-mix(in srgb,var(--k) 22%,var(--card));overflow-wrap:anywhere;min-width:0}.wk .ic{width:15px;height:15px;stroke-width:3}
+@media(max-width:1180px){.dash{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.dash{grid-template-columns:minmax(0,1fr)}.tiles.six{grid-template-columns:repeat(2,minmax(0,1fr))}.strip{grid-template-columns:minmax(0,1fr);gap:6px}.strip a{display:grid;grid-template-columns:64px 58px minmax(0,1fr);align-items:center;gap:6px}.strip span{margin:0}}
+
 /* dialog, toast, tip */
 dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:20px 22px;overflow-y:auto}dialog::backdrop{background:rgb(20 12 30/.6)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}

@@ -2,7 +2,7 @@
 
 Training, recovery, fuel, habits and plans for 2027 in one place. It is a plain website: no build step, works offline, syncs between phone and laptop, and can read your WHOOP.
 
-- **Home.** Today's advice (push, maintain or recover) with the reasons, plus today's training, fuel, habits and plans.
+- **Dashboard.** Today's advice (push, maintain or recover) with the reasons, plus training, habits, fuel, recovery, sleep, strain, goals, upcoming plans and body weight on one screen.
 - **Recovery.** Recovery, HRV, resting heart rate, sleep and strain over 14, 30 or 90 days. From WHOOP or typed in.
 - **Train.** Plan and log the week, exercises with sets, reps and weight, and personal records.
 - **Fuel.** Protein, calories, water, body weight and daily targets.
@@ -65,7 +65,7 @@ It starts from WHOOP's zones: green (67% and up) is push, yellow (34 to 66%) is 
 | `js/store.js` | Saved data, streaks and completion rates |
 | `js/sync.js` | Login and sync |
 | `js/whoop.js` | WHOOP connection in the browser |
-| `js/athlete.js` | Home, Recovery, Train and Fuel |
+| `js/athlete.js` | Dashboard, Recovery, Train and Fuel |
 | `js/views.js` | The other pages |
 | `supabase/schema.sql` | Database tables and access rules |
 | `supabase/functions/whoop` | Server side of the WHOOP connection |

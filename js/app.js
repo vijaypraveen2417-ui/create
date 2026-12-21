@@ -13,7 +13,7 @@ function readRoute(){
 const VIEWS={home:vHome,recovery:vRecovery,train:vTrain,fuel:vFuel,year:vYear,month:vMonth,day:vDay,habits:vHabits,goals:vGoals,journal:vJournal,stats:vStats,settings:vSettings};
 function renderNav(){
   const on=k=>k===route.v?' aria-current="page"':'';
-  $('#nav').innerHTML=`<a class="logo" href="#/home" aria-label="Athlete OS 2027, home">20<br>27</a><div class="links">${NAV.map(([k,i,l],n)=>`<a href="#/${k}"${on(k)} class="${n>3?'extra':''}">${ic(i)}<span>${l}</span></a>`).join('')}<button type="button" class="moreb" data-act="more"${NAV.slice(4).some(x=>x[0]===route.v)?' aria-current="page"':''}>${ic('more')}<span>More</span></button></div>`;
+  $('#nav').innerHTML=`<a class="logo" href="#/home" aria-label="Athlete OS 2027, dashboard">20<br>27</a><div class="links">${NAV.map(([k,i,l],n)=>`<a href="#/${k}"${on(k)} class="${n>3?'extra':''}">${ic(i)}<span>${l}</span></a>`).join('')}<button type="button" class="moreb" data-act="more"${NAV.slice(4).some(x=>x[0]===route.v)?' aria-current="page"':''}>${ic('more')}<span>More</span></button></div>`;
 }
 function renderTop(){
   const s=STATUS[Sync.state]||STATUS.off;

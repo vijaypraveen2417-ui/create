@@ -1,7 +1,7 @@
 'use strict';
 // Talks to the "whoop" Edge Function. Results become ordinary records, so they sync like everything else.
 const Whoop = {
-  state:'unknown', msg:'', busy:false, code:'',
+  state:'unknown', msg:'', err:'', busy:false, code:'',
   redirect:()=>location.origin+location.pathname.replace(/index\.html$/,''),
   mark:()=>'planner27:whoop:'+Store.owner,
   last(){ try{ return +localStorage.getItem(this.mark())||0; }catch{ return 0; } },
@@ -38,7 +38,7 @@ const Whoop = {
   async sync(force,days){
     if(!Sync.user||this.busy||!navigator.onLine) return;
     if(!force&&(Date.now()-this.last()<15*60000||this.state==='off')) { if(this.state==='unknown'&&this.last()) this.state='on'; return; }
-    this.busy=true; this.msg=''; if(route.v==='settings') renderWhenIdle();
+    this.busy=true; this.err=''; if(force) this.msg=''; if(route.v==='settings') renderWhenIdle();
     const me=Sync.user.id;
     try{
       await Sync.run(); // see what other devices already imported
@@ -48,7 +48,7 @@ const Whoop = {
         this.state=r.connected?'on':'off';
         if(r.connected){ this.take(r); try{ localStorage.setItem(this.mark(),Date.now()); }catch{} }
       }
-    }catch(e){ this.msg=e.message; }
+    }catch(e){ this.err=e.message; }
     this.busy=false; renderWhenIdle();
   },
   take({days,workouts}){
