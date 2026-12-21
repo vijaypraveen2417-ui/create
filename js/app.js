@@ -1,17 +1,19 @@
 'use strict';
-let route={v:'year',a:''}, saveT=0, pending=null;
+let route={v:'home',a:''}, saveT=0, pending=null;
 
 /* ---------- drawing ---------- */
 function readRoute(){
   const [v='',a='']=location.hash.replace(/^#\/?/,'').split('/'); const m=/^([1-9]|1[0-2])$/.test(a)?+a-1:mOf(today());
   if(v==='day') return {v,a:inYear(a)?a:today()};
+  if(v==='train') return {v,a:monday(inSpan(a)?a:aToday())};
+  if(v==='fuel') return {v,a:inSpan(a)&&a<=aToday()?a:aToday()};
   if(v==='month'||v==='habits') return {v,a:m};
-  return {v:['goals','journal','stats','settings'].includes(v)?v:'year',a:''};
+  return {v:['year','recovery','goals','journal','stats','settings'].includes(v)?v:'home',a:''};
 }
-const VIEWS={year:vYear,month:vMonth,day:vDay,habits:vHabits,goals:vGoals,journal:vJournal,stats:vStats,settings:vSettings};
+const VIEWS={home:vHome,recovery:vRecovery,train:vTrain,fuel:vFuel,year:vYear,month:vMonth,day:vDay,habits:vHabits,goals:vGoals,journal:vJournal,stats:vStats,settings:vSettings};
 function renderNav(){
   const on=k=>k===route.v?' aria-current="page"':'';
-  $('#nav').innerHTML=`<a class="logo" href="#/year" aria-label="Planner 2027, year view">20<br>27</a><div class="links">${NAV.map(([k,i,l],n)=>`<a href="#/${k}"${on(k)} class="${n>3?'extra':''}">${ic(i)}<span>${l}</span></a>`).join('')}<button type="button" class="moreb" data-act="more"${NAV.slice(4).some(x=>x[0]===route.v)?' aria-current="page"':''}>${ic('more')}<span>More</span></button></div>`;
+  $('#nav').innerHTML=`<a class="logo" href="#/home" aria-label="Athlete OS 2027, home">20<br>27</a><div class="links">${NAV.map(([k,i,l],n)=>`<a href="#/${k}"${on(k)} class="${n>3?'extra':''}">${ic(i)}<span>${l}</span></a>`).join('')}<button type="button" class="moreb" data-act="more"${NAV.slice(4).some(x=>x[0]===route.v)?' aria-current="page"':''}>${ic('more')}<span>More</span></button></div>`;
 }
 function renderTop(){
   const s=STATUS[Sync.state]||STATUS.off;
@@ -35,7 +37,7 @@ function go(){
   flush(); const p=route; route=readRoute(); renderNav(); 
   const main=$('#main'); main.innerHTML=''; render(); scrollTo(0,0);
   if(route.v==='habits'){ const n=$('.hgrid .now'), b=$('.hscroll'); if(n&&b) b.scrollLeft=Math.max(0,n.offsetLeft-b.clientWidth/2); }
-  document.title=`${route.v==='day'?nice(route.a):route.v==='month'?MONTHS[route.a]:NAV.find(x=>x[0]===route.v)[2]} | Planner 2027`;
+  document.title=`${route.v==='day'?nice(route.a):route.v==='month'?MONTHS[route.a]:NAV.find(x=>x[0]===route.v)[2]} | Athlete OS`;
   if(p!==route&&document.activeElement===document.body) main.focus({preventScroll:true});
 }
 let toastT; function toast(msg,undo){
@@ -46,7 +48,7 @@ let toastT; function toast(msg,undo){
 function remove(ids,msg){ const keep=ids.map(i=>Store.recs[i]).filter(r=>r&&!r.d); Store.del(...ids); closeDlg(); render(); toast(msg,()=>Store.revive(keep)); }
 
 /* ---------- dialogs ---------- */
-function openDlg(html,after){ const d=$('#dlg'); d.style.cssText=mv(route.v==='day'?mOf(route.a):typeof route.a==='number'?route.a:mOf(today())); d.innerHTML=html; if(!d.open) d.showModal(); after?.(d); }
+function openDlg(html,after){ const d=$('#dlg'); d.style.cssText=mv(isDate(route.a)?mOf(route.a):typeof route.a==='number'?route.a:mOf(today())); d.innerHTML=html; if(!d.open) d.showModal(); after?.(d); }
 function closeDlg(){ $('#dlg').close(); }
 $('#dlg').addEventListener('click',e=>{ if(e.target===e.currentTarget){ const r=e.target.getBoundingClientRect(); if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) closeDlg(); } });
 $('#dlg').addEventListener('close',()=>{ if(pending) renderWhenIdle(); });
@@ -81,9 +83,9 @@ function goalDlg(id,period){
    <label class="fld">Why it matters (optional)<input name="why" maxlength="500" value="${esc(g.why)}"></label><label class="fld">Steps, one per line<textarea name="steps" rows="5">${esc(g.steps.map(s=>s.t).join('\n'))}</textarea></label>${foot(id,'delOne')}</form>`);
 }
 function searchDlg(){
-  openDlg(`${head('Search')}<input type="search" id="q" aria-label="Search plans, goals and journal" placeholder="Events, tasks, goals, journal" autofocus><div id="res" aria-live="polite"></div>`,d=>{
+  openDlg(`${head('Search')}<input type="search" id="q" aria-label="Search plans, goals and journal" placeholder="Events, tasks, training, goals, journal" autofocus><div id="res" aria-live="polite"></div>`,d=>{
     $('#q',d).oninput=e=>{ const q=e.target.value.trim().toLowerCase(), hit=(...a)=>a.some(x=>x&&x.toLowerCase().includes(q)); if(q.length<2){ $('#res').innerHTML=''; return; }
-      const out=[...Store.all('event').filter(x=>hit(x.title,x.notes)).map(x=>[x.date,x.title,'Event, '+nice(x.date),'#/day/'+x.date]),...Store.all('task').filter(x=>hit(x.title)).map(x=>[x.date,x.title,'Task, '+nice(x.date),'#/day/'+x.date]),...Store.all('day').filter(x=>hit(x.note,x.good)).map(x=>{ const s=x.id.slice(4), f=hit(x.note)?x.note:x.good, i=f.toLowerCase().indexOf(q); return [s,(i>30?'…':'')+f.slice(Math.max(0,i-30),i+60),'Journal, '+nice(s),'#/day/'+s]; }),...Store.all('goal').filter(x=>hit(x.title,x.why,...x.steps.map(s=>s.t))).map(x=>['9',x.title,'Goal, '+pick(PERIODS,x.period,'year'),'#/goals'])].sort((a,b)=>a[0].localeCompare(b[0]));
+      const out=[...Store.all('event').filter(x=>hit(x.title,x.notes)).map(x=>[x.date,x.title,'Event, '+nice(x.date),'#/day/'+x.date]),...Store.all('task').filter(x=>hit(x.title)).map(x=>[x.date,x.title,'Task, '+nice(x.date),'#/day/'+x.date]),...Store.all('day').filter(x=>hit(x.note,x.good)).map(x=>{ const s=x.id.slice(4), f=hit(x.note)?x.note:x.good, i=f.toLowerCase().indexOf(q); return [s,(i>30?'…':'')+f.slice(Math.max(0,i-30),i+60),'Journal, '+nice(s),'#/day/'+s]; }),...Store.all('workout').filter(x=>hit(x.title,x.notes,...x.sets.map(s=>s.ex))).map(x=>[x.date,x.title||pick(WTYPE,x.type,'other').n,'Training, '+nice(x.date),'#/train/'+x.date]),...Store.all('goal').filter(x=>hit(x.title,x.why,...x.steps.map(s=>s.t))).map(x=>['9',x.title,'Goal, '+pick(PERIODS,x.period,'year'),'#/goals'])].sort((a,b)=>a[0].localeCompare(b[0]));
       $('#res').innerHTML=out.length?`<ul class="list">${out.slice(0,50).map(r=>`<li><a class="hit" href="${esc(r[3])}" data-act="close"><b>${esc(r[1])}</b><small>${esc(r[2])}</small></a></li>`).join('')}</ul>`:'<p class="hint">Nothing found.</p>'; }; });
 }
 function openAuth(mode){
@@ -93,7 +95,7 @@ function openAuth(mode){
 }
 
 /* ---------- actions ---------- */
-const ACT={
+const ACT={...ATHLETE_ACT,
   close:closeDlg, more(){ openDlg(`${head('More')}<div class="moregrid">${NAV.slice(4).map(([k,i,l])=>`<a href="#/${k}" data-act="close">${ic(i)}${l}</a>`).join('')}</div>`); },
   overlay(a){ overlay=a; render(); }, search:searchDlg, auth:openAuth, status(){ if(Sync.state==='guest'||Sync.state==='expired') openAuth('in'); else location.hash='#/settings'; },
   theme(){ const r=document.documentElement, dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches; setTheme(dark?'light':'dark'); render(); },
@@ -145,6 +147,7 @@ document.addEventListener('submit',async e=>{
   const d=new FormData(f), v=n=>String(d.get(n)??'').trim(), id=f.dataset.arg, err=m=>{ $('.err',f).textContent=m; };
   if(k==='auth') return authSubmit(f,id,v,d,err);
   if(k==='quickTask'){ if(!v('title')) return; Store.put('task',{title:v('title'),date:id,pri:+v('pri'),cat:'home',done:false,made:Date.now()}); render(); $('.quick input').focus(); return; }
+  if(ATHLETE_FORM[k]){ const m=ATHLETE_FORM[k](v,d,id,err); if(m){ if($('#dlg').open) closeDlg(); render(); toast(m); } return; }
   if((k==='habit'?v('name'):v('title'))===''){ return; }
   if(k==='event'){
     if(v('endDate')&&v('endDate')<v('date')) return err('The last day is before the first day.');
@@ -172,12 +175,14 @@ async function authSubmit(f,mode,v,d,err){
 
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||$('#dlg').open||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-  const k=e.key.toLowerCase(), to={t:'day/'+today(),y:'year',m:'month',h:'habits'}[k];
+  const k=e.key.toLowerCase(), to={o:'home',r:'recovery',w:'train',f:'fuel',t:'day/'+today(),y:'year',m:'month',h:'habits'}[k];
   if(to) location.hash='#/'+to;
   else if(k==='n'){ e.preventDefault(); eventDlg('',route.v==='day'?route.a:today()); }
   else if(k==='/'){ e.preventDefault(); searchDlg(); }
   else if((k==='arrowleft'||k==='arrowright')&&!e.target.closest?.('.hscroll')){ const n=k==='arrowleft'?-1:1;
-    if(route.v==='day'){ const s=addDays(route.a,n); if(inYear(s)) location.hash='#/day/'+s; }
+    if(route.v==='train'){ const s=addDays(route.a,7*n); if(inSpan(addDays(s,3))) location.hash='#/train/'+s; }
+    else if(route.v==='fuel'){ const s=addDays(route.a,n); if(inSpan(s)&&s<=aToday()) location.hash='#/fuel/'+s; }
+    else if(route.v==='day'){ const s=addDays(route.a,n); if(inYear(s)) location.hash='#/day/'+s; }
     else if(typeof route.a==='number'&&route.a+n>=0&&route.a+n<12) location.hash=`#/${route.v}/${route.a+n+1}`; }
 });
 
@@ -196,13 +201,14 @@ function seedDemo(){
   [['Book hotel for September',1,0,'2027-08-19'],['Buy birthday present',1,0,'2027-08-19'],['Water the plants',2,1,'2027-08-19'],['Sort old photos',3,0,'2027-08-19'],['Renew library card',2,0,'2027-08-17'],['Fix kitchen tap',2,1,'2027-08-16']].forEach((x,i)=>add('task',{title:x[0],pri:x[1],done:!!x[2],date:x[3],cat:'home',made:i}));
   [['Read 24 books','year','growth',['6 books','12 books','18 books','24 books'],2],['Save an emergency fund','year','money',['One month','Two months','Three months'],2],['Run a 10K','q3','health',['Run 3 km','Run 5 km','Run 8 km','Race day'],3],['Learn to swim','q2','health',['Find a class','Finish beginner level'],2],['Repaint the living room','q4','home',['Choose colour','Buy paint','Paint'],0]].forEach((g,i)=>add('goal',{title:g[0],period:g[1],cat:g[2],why:'',steps:g[3].map((t,n)=>({t,done:n<g[4]})),done:g[4]===g[3].length,made:i}));
   add('month',{focus:'Slow evenings, early mornings'},'month_7'); add('month',{focus:'Take the trip'},'month_8');
+  seedAthlete(add,rnd);
   Store._by=null;
 }
 
 /* ---------- start ---------- */
-if(DEMO){ Store.load('demo'); seedDemo(); } else Sync.init();
+if(DEMO){ Store.load('demo'); seedDemo(); } else { Whoop.capture(); Sync.init(); }
 addEventListener('hashchange',go);
 addEventListener('storage',e=>{ if(!DEMO&&e.key===Store.key()){ const x=Store.read(Store.owner); for(const r of Object.values(x.recs||{})){ const c=Store.recs[r.id]; if(!c||r.u>c.u||(r.u===c.u&&!r.p)) Store.recs[r.id]=r; } Store._by=null; renderWhenIdle(); } });
-let shown=today(); setInterval(()=>{ if(shown!==today()){ shown=today(); renderWhenIdle(); } },30000);
+let shown=aToday(); setInterval(()=>{ if(shown!==aToday()){ shown=aToday(); renderWhenIdle(); } },30000);
 renderNav(); renderTop(); go();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});

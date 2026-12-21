@@ -15,7 +15,7 @@ const Sync = {
     Store.listeners.push(()=>this.soon());
     addEventListener('online',()=>this.run());
     addEventListener('offline',()=>this.set('offline'));
-    document.addEventListener('visibilitychange',()=>{ this.run(); });
+    document.addEventListener('visibilitychange',()=>{ this.run(); if(!document.hidden) Whoop.sync(); });
     setInterval(()=>{ if(!document.hidden) this.run(); },60000);
   },
   set(s){ if(!this.user&&s!=='guest'&&s!=='expired') return; this.state=s; renderTop(); },
@@ -31,7 +31,7 @@ const Sync = {
     const fromGuest=Store.owner==='guest';
     if(Store.owner!==ses.user.id){ Store.load(ses.user.id); Store.save(); }
     renderAll();
-    const ok=await this.run();
+    const ok=await this.run(); if(ok) await Whoop.signedIn();
     if(fromGuest&&ok) this.offerGuest();
   },
   offerGuest(){
@@ -98,7 +98,7 @@ const Sync = {
     const left=Store.dirty().length, go=async()=>{
       const me=Store.owner;
       await this.sb.auth.signOut({scope:'local'});
-      this.user=null; Store.forget(me); Store.load('guest'); this.state='guest'; location.hash='#/year'; renderAll(); toast('Signed out');
+      this.user=null; Whoop.state='unknown'; Whoop.msg=''; Store.forget(me); Store.load('guest'); this.state='guest'; location.hash='#/year'; renderAll(); toast('Signed out');
     };
     if(left) confirmBox('Sign out with unsynced changes?',`${plural(left,'change')} could not be sent yet and will be lost if you sign out now.`,'Sign out anyway',go,true);
     else await go();

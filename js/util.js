@@ -52,5 +52,11 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 const realToday = () => { if (DEMO) return '2027-08-19'; const n=new Date(); return `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`; };
 // Outside 2027 the planner treats the nearest day of the year as today.
 const today = () => { const t=realToday(); return t<FIRST?FIRST:t>LAST?LAST:t; };
+// Training data may start before 2027, so that WHOOP history and baselines are ready on day one.
+const AFIRST = '2026-11-01';
+const inSpan = s => isDate(s) && s>=AFIRST && s<=LAST;
+const aToday = () => { const t=realToday(); return t>LAST?LAST:t<AFIRST?AFIRST:t; };
+const WTYPE = {strength:{n:'Strength',e:'🏋️',c:'#7A4DF0'},cardio:{n:'Cardio',e:'🏃',c:'#12A56A'},sport:{n:'Sport',e:'🎾',c:'#E07A00'},mobility:{n:'Mobility',e:'🧘',c:'#E0457F'},other:{n:'Other',e:'⚡',c:'#2F6FE4'}};
+const hm = m => `${Math.floor(m/60)}h ${pad(Math.round(m%60))}`;
 const nice = (s,long) => `${long?DOW[dow(s)]:DOW[dow(s)].slice(0,3)} ${dOf(s)} ${long?MONTHS[mOf(s)]:MONTHS[mOf(s)].slice(0,3)}`;
 const plural = (n,w) => `${n} ${w}${n===1?'':'s'}`;

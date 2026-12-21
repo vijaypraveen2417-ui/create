@@ -1,5 +1,6 @@
 'use strict';
 const ICON = {
+  home:'<path d="M3 13h4l3-8 4 14 3-6h4"/>', recovery:'<path d="M12 20S4 15 4 9a4.2 4.2 0 018-2 4.2 4.2 0 018 2c0 6-8 11-8 11z"/>', train:'<path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/>', fuel:'<path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/>',
   today:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor"/>',
   year:'<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>',
   month:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M9 10v11M15 10v11M3 15.5h18"/>',
@@ -12,7 +13,8 @@ const ICON = {
   plus:'<path d="M12 5v14M5 12h14"/>', left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', check:'<path d="M5 12.5l4.5 4.5L19 7"/>', edit:'<path d="M4 20l1-4L16 5l3 3L8 19z"/>', more:'<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
-const NAV = [['day','today','Today'],['year','year','Year'],['month','month','Month'],['habits','habits','Habits'],['goals','goals','Goals'],['journal','journal','Journal'],['stats','stats','Stats'],['settings','settings','Settings']];
+// The first four also sit in the phone's bottom bar.
+const NAV = [['home','home','Home'],['train','train','Train'],['fuel','fuel','Fuel'],['habits','habits','Habits'],['recovery','recovery','Recovery'],['day','today','Day'],['month','month','Month'],['year','year','Year'],['goals','goals','Goals'],['journal','journal','Journal'],['stats','stats','Stats'],['settings','settings','Settings']];
 
 // Each month's emblem has as many petals as the month's number.
 function emblem(m){
@@ -190,12 +192,12 @@ function vSettings(){
   else if(u) acc=`<p>Signed in as <b>${esc(u.email)}</b>. ${STATUS[Sync.state]?.[1]||''}</p><div class="row">${btn('syncNow','','Sync now')}${btn('signOut','','Sign out')}</div>`;
   else acc=`<p>${Sync.state==='expired'?'Your sign-in has ended. Your changes are safe on this device and will sync once you sign in again.':'Sign in to use the same planner on your phone and computer.'}</p><div class="row">${btn('auth','in','Sign in','pri')}${btn('auth','up','Create account')}</div>`;
   const th=document.documentElement.dataset.theme||'';
-  return hero(mOf(today()),'Settings','')+`<div class="narrow" style="${mv(mOf(today()))}"><section class="panel"><h2>Account and sync</h2>${acc}</section>
+  return hero(mOf(today()),'Settings','')+`<div class="narrow" style="${mv(mOf(today()))}"><section class="panel"><h2>Account and sync</h2>${acc}</section>${whoopPanel()}
     <section class="panel"><h2>Preferences</h2><label class="fld">Your name<input data-save="name" maxlength="60" value="${esc(s.name)}"></label>
       <label class="fld">Week starts on<select data-change="weekStart"><option value="1" ${s.weekStart?'selected':''}>Monday</option><option value="0" ${s.weekStart?'':'selected'}>Sunday</option></select></label>
       <label class="fld">Appearance<select data-change="theme"><option value="">Same as device</option><option value="light" ${th==='light'?'selected':''}>Light</option><option value="dark" ${th==='dark'?'selected':''}>Dark</option></select></label></section>
     <section class="panel"><h2>Backup</h2><p>Save everything to a file, or bring back an earlier backup.</p><div class="row">${btn('export','','Export backup')}<label class="btn">Restore backup<input type="file" accept=".json,application/json" data-change="import" class="vh"></label>${btn('print','','Print year')}</div></section>
     ${DEMO?'':'<section class="panel"><h2>Look around</h2><p>See how the planner looks after a few months of use. Your own data is not touched.</p><a class="btn" href="?demo#/year">Open sample year</a></section>'}
-    <section class="panel"><h2>Keyboard shortcuts</h2><p class="keys"><span><kbd>T</kbd> Today</span><span><kbd>Y</kbd> Year</span><span><kbd>M</kbd> Month</span><span><kbd>H</kbd> Habits</span><span><kbd>N</kbd> New event</span><span><kbd>/</kbd> Search</span><span><kbd>←</kbd> <kbd>→</kbd> Previous or next</span></p></section></div>`;
+    <section class="panel"><h2>Keyboard shortcuts</h2><p class="keys"><span><kbd>O</kbd> Home</span><span><kbd>R</kbd> Recovery</span><span><kbd>W</kbd> Training week</span><span><kbd>F</kbd> Fuel</span><span><kbd>T</kbd> Day</span><span><kbd>Y</kbd> Year</span><span><kbd>M</kbd> Month</span><span><kbd>H</kbd> Habits</span><span><kbd>N</kbd> New event</span><span><kbd>/</kbd> Search</span><span><kbd>←</kbd> <kbd>→</kbd> Previous or next</span></p></section></div>`;
 }
 const STATUS={off:['On this device','' ],guest:['Sign in to sync',''],expired:['Sign in again to sync',''],syncing:['Syncing…','Syncing now.'],synced:['Synced','Everything is synced.'],offline:['Offline','You are offline. Changes will sync later.'],error:['Sync problem','The last sync failed. It will try again within a minute.']};

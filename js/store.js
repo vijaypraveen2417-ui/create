@@ -1,6 +1,6 @@
 'use strict';
 // Every item is one record: {id, kind, data, u: edited at (ms), d: deleted, p: waiting to sync}
-const KINDS = ['event','task','habit','log','goal','day','month','settings'];
+const KINDS = ['event','task','habit','log','goal','day','month','settings','bio','workout','fuel','body','athlete'];
 const Store = {
   owner:'guest', recs:{}, cursor:0, listeners:[], full:false,
   key(o=this.owner){ return 'planner27:data:'+o; },
@@ -35,10 +35,13 @@ const Store = {
   forget(o){ try{ localStorage.removeItem(this.key(o)); }catch{} },
 };
 
+// Body numbers kept per day: name, lowest, highest
+const BIO=[['rec',0,100],['hrv',0,400],['rhr',0,200],['strain',0,21],['sleep',0,1440],['need',0,1440],['kcal',0,20000],['steps',0,200000]];
 // Turn untrusted data (an imported file) into a safe record, or null.
 function cleanRecord(r){
   if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>200||!KINDS.includes(r.kind)||!r.data||typeof r.data!=='object') return null;
   const x=r.data, s=(v,n=5000)=>typeof v==='string'?v.slice(0,n):'', num=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,Math.round(+v))):d;
+  const dec=(v,a,b)=>Number.isFinite(+v)?Math.min(b,Math.max(a,Math.round(+v*100)/100)):0;
   const time=v=>/^\d\d:\d\d$/.test(v)?v:''; let data;
   switch(r.kind){
     case 'event': if(!inYear(x.date)) return null; data={title:s(x.title,200),date:x.date,endDate:inYear(x.endDate)&&x.endDate>x.date?x.endDate:'',time:time(x.time),end:time(x.end),cat:x.cat in CATS?x.cat:'fun',repeat:x.repeat in REPEAT?x.repeat:'none',notes:s(x.notes)}; break;
@@ -48,6 +51,12 @@ function cleanRecord(r){
     case 'goal': data={title:s(x.title,200),period:x.period in PERIODS?x.period:'year',cat:x.cat in CATS?x.cat:'growth',why:s(x.why),done:!!x.done,steps:(Array.isArray(x.steps)?x.steps:[]).slice(0,100).map(t=>({t:s(t?.t,200),done:!!t?.done})),made:num(x.made,0,9e15,0)}; break;
     case 'day': if(!inYear(r.id.slice(4))||!r.id.startsWith('day_')) return null; data={mood:num(x.mood,0,5,0),note:s(x.note,50000),good:s(x.good)}; break;
     case 'month': if(!/^month_([0-9]|1[01])$/.test(r.id)) return null; data={focus:s(x.focus,200)}; break;
+    case 'bio': if(r.id!=='bio_'+x.date||!inSpan(x.date)) return null; data={date:x.date}; for(const [k,a,b] of BIO) if(Number.isFinite(x[k])) data[k]=Math.min(b,Math.max(a,x[k])); break;
+    case 'workout': if(!inSpan(x.date)) return null; data={date:x.date,type:x.type in WTYPE?x.type:'other',title:s(x.title,120),done:!!x.done,min:num(x.min,0,1440,0),rpe:num(x.rpe,0,10,0),km:dec(x.km,0,1000),strain:dec(x.strain,0,21),hr:num(x.hr,0,250,0),notes:s(x.notes),whoopId:s(x.whoopId,64),made:num(x.made,0,9e15,0),
+      sets:(Array.isArray(x.sets)?x.sets:[]).slice(0,60).map(e=>({ex:s(e?.ex,80),sets:num(e?.sets,1,99,1),reps:num(e?.reps,1,999,1),kg:dec(e?.kg,0,1000)})).filter(e=>e.ex)}; break;
+    case 'fuel': if(r.id!=='fuel_'+x.date||!inSpan(x.date)) return null; data={date:x.date,water:num(x.water,0,20000,0),meals:(Array.isArray(x.meals)?x.meals:[]).slice(0,50).map(m=>({n:s(m?.n,80),p:num(m?.p,0,500,0),k:num(m?.k,0,10000,0)}))}; break;
+    case 'body': if(r.id!=='body_'+x.date||!inSpan(x.date)) return null; data={date:x.date,kg:dec(x.kg,0,400),waist:dec(x.waist,0,300)}; break;
+    case 'athlete': if(r.id!=='athlete') return null; data={protein:num(x.protein,0,500,0),kcal:num(x.kcal,0,15000,0),water:num(x.water,0,20000,0)}; break;
     case 'settings': if(r.id!=='settings') return null; data={name:s(x.name,60),weekStart:x.weekStart===0?0:1}; break;
   }
   return {id:r.id,kind:r.kind,data};
@@ -84,3 +93,38 @@ const eventsOn=s=>Store.all('event').filter(e=>occurs(e,s)).sort((a,b)=>(a.time|
 const tasksOn=s=>Store.all('task').filter(t=>t.date===s).sort((a,b)=>a.done-b.done||a.pri-b.pri||byMade(a,b));
 const overdue=()=>Store.all('task').filter(t=>!t.done&&t.date<today());
 const goalPct=g=>g.done?1:g.steps.length?g.steps.filter(s=>s.done).length/g.steps.length:0;
+
+/* ---------- training and recovery ---------- */
+const bio=s=>Store.get('bio_'+s)||{date:s};
+const fuel=s=>({water:0,meals:[],...Store.get('fuel_'+s),date:s});
+const targets=()=>({protein:0,kcal:0,water:2500,...Store.get('athlete')});
+const workoutsOn=s=>Store.all('workout').filter(w=>w.date===s).sort((a,b)=>a.done-b.done||byMade(a,b));
+const bodies=()=>Store.all('body').filter(b=>b.kg||b.waist).sort((a,b)=>a.date.localeCompare(b.date));
+const monday=s=>addDays(s,-((dow(s)-settings().weekStart+7)%7));
+const zone=r=>r>=67?2:r>=34?1:0; // WHOOP's own green, yellow and red
+const VERDICT=[
+  {t:'Recover today',c:'#D81E5B',on:'#fff',r:'below 10',p:'Keep it light: easy walking, mobility and an early night.'},
+  {t:'Maintain today',c:'#FFC91F',on:'#2B2000',r:'10 to 14',p:'Train as planned, but leave a little in reserve.'},
+  {t:'Push today',c:'#3CCB7F',on:'#04240F',r:'14 to 18',p:'A good day for your hardest session.'}];
+// Your own normal: the average of the 30 days before, once there are at least 7 readings.
+function baseline(k,s){ const v=[]; for(let i=1;i<=30;i++){ const x=bio(addDays(s,-i))[k]; if(x) v.push(x); } return v.length<7?null:v.reduce((a,b)=>a+b,0)/v.length; }
+function readiness(s){
+  const b=bio(s); if(!b.rec) return null;
+  const hb=baseline('hrv',s), rb=baseline('rhr',s), y=bio(addDays(s,-1)).strain, y2=bio(addDays(s,-2)).strain, warn=[];
+  if(hb&&b.hrv&&b.hrv<hb*.85) warn.push(`HRV is well below your normal of ${Math.round(hb)} ms`);
+  if(rb&&b.rhr&&b.rhr>=rb+5) warn.push(`resting heart rate is ${Math.round(b.rhr-rb)} beats above normal`);
+  if(b.sleep&&b.need&&b.sleep/b.need<.7) warn.push('you slept less than 70% of what you needed');
+  if(y>=14&&y2>=14) warn.push('the last two days were both hard');
+  let lvl=zone(b.rec); const eased=warn.length>1&&lvl>0; if(eased) lvl--;
+  return {lvl,warn,eased,...VERDICT[lvl]};
+}
+// Best sets per exercise, ranked by estimated one-rep max (Epley formula, sets of 12 or fewer).
+function records(){
+  const best={};
+  for(const w of Store.all('workout')) if(w.done) for(const e of w.sets) if(e.kg>0&&e.reps<=12){
+    const one=e.reps===1?e.kg:e.kg*(1+e.reps/30), k=e.ex.trim().toLowerCase();
+    if(!best[k]||one>best[k].one) best[k]={ex:e.ex,kg:e.kg,reps:e.reps,one,date:w.date};
+  }
+  return Object.values(best).sort((a,b)=>b.one-a.one);
+}
+function weekSum(mon){ const o={plan:0,done:0,min:0,km:0}; for(let i=0;i<7;i++) for(const w of workoutsOn(addDays(mon,i))){ o.plan++; if(w.done){ o.done++; o.min+=w.min; o.km+=w.km; } } return o; }

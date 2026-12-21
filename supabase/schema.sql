@@ -44,3 +44,16 @@ drop policy if exists "change own records" on public.planner_records;
 create policy "change own records" on public.planner_records
   for update to authenticated using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- WHOOP connection. Holds the access keys WHOOP issues for each person.
+-- No policies and no grants for app users: only the "whoop" Edge Function can read it.
+create table if not exists public.whoop_tokens (
+  user_id       uuid        primary key references auth.users (id) on delete cascade,
+  access_token  text        not null,
+  refresh_token text        not null,
+  expires_at    timestamptz not null,
+  locked_until  timestamptz not null default '-infinity' -- one refresh at a time
+);
+alter table public.whoop_tokens enable row level security;
+revoke all on public.whoop_tokens from anon, authenticated;
+grant select, insert, update, delete on public.whoop_tokens to service_role;
