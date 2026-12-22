@@ -46,7 +46,7 @@ Changes are saved on the device first and sent about a second later. Other open 
 Do this after login and sync work, and after the site is online. You need a WHOOP membership.
 
 1. **Create a WHOOP app.** Sign in at https://developer-dashboard.whoop.com with your WHOOP account and create an app. Choose the scopes `read:recovery`, `read:cycles`, `read:sleep` and `read:workout`. As the redirect URL, enter the one shown on your site under **Settings > WHOOP** (your site's address, ending in `/`). A new app allows up to 10 people to connect without review.
-2. **Save the two keys in Supabase.** Under **Edge Functions > Secrets**, add `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`. Never put the secret in the website files or in a chat.
+2. **Save the two keys in Supabase.** Under **Edge Functions > Secrets**, or under **Integrations > Vault > Secrets**, add `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET`. Never put the secret in the website files or in a chat.
 3. **Add the function.** Under **Edge Functions**, create a new function in the dashboard editor, name it exactly `whoop`, replace its code with all of `supabase/functions/whoop/index.ts`, and deploy. Leave JWT verification on.
 4. If you ran `supabase/schema.sql` before the WHOOP part was added, run it again. It is safe to repeat.
 5. On your site, open **Settings > WHOOP > Connect WHOOP** and approve.

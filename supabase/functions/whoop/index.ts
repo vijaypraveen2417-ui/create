@@ -1,6 +1,7 @@
 // Supabase Edge Function "whoop": keeps the WHOOP secret and access keys on the server,
 // and hands the signed-in person their own recovery, sleep, strain and workouts.
-// Secrets to set: WHOOP_CLIENT_ID and WHOOP_CLIENT_SECRET. Supabase provides the rest.
+// Secrets to set: WHOOP_CLIENT_ID and WHOOP_CLIENT_SECRET, either as Edge Function secrets
+// or in the project's Vault. Supabase provides the rest.
 
 const AUTH = 'https://api.prod.whoop.com/oauth/oauth2';
 const API = 'https://api.prod.whoop.com/developer/v2';
@@ -43,11 +44,30 @@ async function db(method: string, query: string, body?: unknown): Promise<any[]>
   return await r.json();
 }
 
+// The app's own WHOOP keys: Edge Function secrets first, then the Vault.
+let app: { id: string; secret: string } | null = null;
+async function appKeys() {
+  if (app) return app;
+  let id = env('WHOOP_CLIENT_ID').trim(), secret = env('WHOOP_CLIENT_SECRET').trim();
+  if (!id || !secret) {
+    const key = adminKey();
+    const headers: Record<string, string> = { apikey: key, 'Content-Type': 'application/json' };
+    if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+    const r = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/whoop_app_keys`, { method: 'POST', headers, body: '{}' });
+    if (r.ok) { const k = await r.json(); id = (k?.WHOOP_CLIENT_ID ?? '').trim(); secret = (k?.WHOOP_CLIENT_SECRET ?? '').trim(); }
+    else console.error('vault', r.status, await r.text());
+  }
+  const missing = [!id && 'WHOOP_CLIENT_ID', !secret && 'WHOOP_CLIENT_SECRET'].filter(Boolean);
+  if (missing.length) throw new Oops(500, `Add ${missing.join(' and ')} to the Vault or the Edge Function secrets in Supabase.`);
+  return app = { id, secret };
+}
+
 async function askToken(fields: Record<string, string>) {
+  const { id, secret } = await appKeys();
   const r = await fetch(`${AUTH}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ ...fields, client_id: env('WHOOP_CLIENT_ID'), client_secret: env('WHOOP_CLIENT_SECRET') }),
+    body: new URLSearchParams({ ...fields, client_id: id, client_secret: secret }),
   });
   if (!r.ok) { console.error('whoop token', r.status, await r.text()); return { status: r.status, t: null }; }
   const t = await r.json();
@@ -141,13 +161,13 @@ export async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     if (req.method !== 'POST') throw new Oops(405, 'Use POST.');
-    if (!env('WHOOP_CLIENT_ID') || !env('WHOOP_CLIENT_SECRET')) throw new Oops(500, 'Add WHOOP_CLIENT_ID and WHOOP_CLIENT_SECRET to the Edge Function secrets.');
+    const { id: clientId } = await appKeys();
     const user = await whoIs(req);
     const body = await req.json().catch(() => ({}));
 
     if (body.action === 'start') {
       if (!/^[A-Za-z0-9]{8}$/.test(body.state ?? '')) throw new Oops(400, 'Bad request.');
-      const q = new URLSearchParams({ response_type: 'code', client_id: env('WHOOP_CLIENT_ID'), redirect_uri: String(body.redirect), scope: SCOPES, state: body.state });
+      const q = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: String(body.redirect), scope: SCOPES, state: body.state });
       return reply({ url: `${AUTH}/auth?${q}` });
     }
     if (body.action === 'connect') {

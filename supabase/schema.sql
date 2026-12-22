@@ -57,3 +57,13 @@ create table if not exists public.whoop_tokens (
 alter table public.whoop_tokens enable row level security;
 revoke all on public.whoop_tokens from anon, authenticated;
 grant select, insert, update, delete on public.whoop_tokens to service_role;
+
+-- Lets the "whoop" Edge Function, and nobody else, read the two WHOOP app keys from the Vault.
+create or replace function public.whoop_app_keys()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (select jsonb_object_agg(upper(trim(name)), decrypted_secret) from vault.decrypted_secrets
+          where upper(trim(name)) in ('WHOOP_CLIENT_ID', 'WHOOP_CLIENT_SECRET'));
+end $$;
+revoke all on function public.whoop_app_keys() from public, anon, authenticated;
+grant execute on function public.whoop_app_keys() to service_role;
