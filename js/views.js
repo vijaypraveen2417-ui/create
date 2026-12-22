@@ -42,7 +42,7 @@ function hero(m,title,sub,left='',right='',cls=''){
 }
 function preNote(){
   const r=realToday();
-  if(r<FIRST){ const n=Math.round((dt(FIRST)-dt(r))/864e5); return `<p class="note"><b>${n===1?'1 day':n+' days'} until 2027.</b> Add your habits, goals and dates now. Habit ticks open on 1 January; you can try them on that day already.</p>`; }
+  if(r<FIRST){ const n=Math.round((dt(FIRST)-dt(r))/864e5); return `<p class="note"><b>${n===1?'1 day':n+' days'} until 2027.</b> Add your habits, goals and dates now. You can start ticking habits on 1 January.</p>`; }
   return '';
 }
 
@@ -56,7 +56,7 @@ function vYear(){
     for(let i=1;i<=daysIn(m);i++){
       const s=iso(m,i); let st='',cls='',tip='',mark='';
       if(overlay==='plans'&&marks[s]){ mark=`<u>${marks[s].c.map(c=>`<s style="background:${c}"></s>`).join('')}</u>`; tip=marks[s].n; }
-      if(overlay==='habits'&&s<=t){ const r=dayPct(s,hs); if(r.due){ cls='h'+Math.ceil(r.pct*4); tip=`${r.done} of ${r.due} habits`; } }
+      if(overlay==='habits'&&!isFuture(s)){ const r=dayPct(s,hs); if(r.due){ cls='h'+Math.ceil(r.pct*4); tip=`${r.done} of ${r.due} habits`; } }
       if(overlay==='mood'){ const x=dayRec(s).mood; if(MOODS[x]){ st=`background:${MOODS[x].c};color:${x===1||x===5?'#fff':'#1b1524'}`; tip=MOODS[x].n; } }
       d+=`<a href="#/day/${s}" class="${cls}${s===t?' now':''}" style="${st}" aria-label="${nice(s)}${tip?': '+esc(tip):''}" ${tip?`data-tip="${nice(s)}: ${esc(tip)}"`:''}>${i}${mark}</a>`;
     }
@@ -77,7 +77,7 @@ function vMonth(m){
   const t=today(); let c='<div class="cell off"></div>'.repeat(lead(m)); const hs=habits();
   for(let i=1;i<=daysIn(m);i++){
     const s=iso(m,i), ev=eventsOn(s), ts=tasksOn(s), all=[...ev.map(e=>`<button type="button" class="chip" style="--k:${pick(CATS,e.cat,'fun').c}" data-act="event" data-arg="${esc(e.id)}">${e.time?`<small>${clock(e.time)}</small> `:''}${esc(e.title)}</button>`),...ts.map(x=>`<span class="chip task${x.done?' done':''}">${esc(x.title)}</span>`)];
-    const r=s<=t?dayPct(s,hs):{due:0}, md=MOODS[dayRec(s).mood];
+    const r=isFuture(s)?{due:0}:dayPct(s,hs), md=MOODS[dayRec(s).mood];
     c+=`<div class="cell${s===t?' now':''}"><div class="ctop"><a href="#/day/${s}" aria-label="${nice(s,1)}${all.length?', '+plural(all.length,'plan'):''}">${i}</a><span>${md?`<span title="${md.n}">${md.e}</span>`:''}${r.due?`<small title="Habits done">${r.done}/${r.due}</small>`:''}</span></div>
       <div class="chips">${all.slice(0,3).join('')}${all.length>3?`<a class="morel" href="#/day/${s}">${all.length-3} more</a>`:''}</div>${all.length?`<a class="dots" href="#/day/${s}" tabindex="-1" aria-hidden="true">${[...ev.map(e=>catDot(e.cat)),...ts.map(()=>'<i class="dot"></i>')].slice(0,4).join('')}</a>`:''}
       <button type="button" class="cadd" data-act="newEvent" data-arg="${s}" aria-label="Add event on ${nice(s)}">${ic('plus')}</button></div>`;
@@ -91,38 +91,43 @@ function vMonth(m){
 
 /* ---------- day ---------- */
 function habitRow(h,s){
-  const n=logN(h,s), done=n>=h.target, future=s>today(), st=streaks(h).now;
+  const n=logN(h,s), done=n>=h.target, future=isFuture(s), st=streaks(h).now;
   return `<li class="hrow${done?' done':''}" style="--k:${pick(HCOL,h.color,'violet')}"><span class="hico" aria-hidden="true">${esc(h.icon)}</span><span class="hname">${esc(h.name)}<small>${h.target>1?`${n} of ${h.target} ${esc(h.unit)}`:''}${st>1?`${h.target>1?', ':''}${st} in a row`:''}</small></span>
     ${h.target>1?`<button type="button" class="ib sm" data-act="logDown" data-arg="${esc(h.id)}|${s}" ${future||!n?'disabled':''} aria-label="One less ${esc(h.name)}">−</button>`:''}
     <button type="button" class="tick" data-act="log" data-arg="${esc(h.id)}|${s}" ${future?'disabled':''} aria-pressed="${done}" aria-label="${esc(h.name)}${h.target>1?`, add one, ${n} of ${h.target}`:''}" style="--p:${Math.min(1,n/h.target)}">${done?ic('check'):h.target>1?'+1':''}</button></li>`;
 }
-function taskRow(t){
+function taskRow(t,when){
   return `<li class="trow p${t.pri}${t.done?' done':''}"><button type="button" class="box" data-act="taskDone" data-arg="${esc(t.id)}" aria-pressed="${t.done}" aria-label="Done: ${esc(t.title)}">${t.done?ic('check'):''}</button>
-    <button type="button" class="ttl" data-act="task" data-arg="${esc(t.id)}">${esc(t.title)}</button>${t.pri===1?'<span class="tag">High</span>':t.pri===3?'<span class="tag low">Low</span>':''}</li>`;
+    <button type="button" class="ttl" data-act="task" data-arg="${esc(t.id)}">${esc(t.title)}${when?`<small class="sub">${nice(t.date)}</small>`:''}</button>${t.pri===1?'<span class="tag">High</span>':t.pri===3?'<span class="tag low">Low</span>':''}</li>`;
 }
-function vDay(s){
-  const m=mOf(s), ts=tasksOn(s), ev=eventsOn(s), hs=habits().filter(h=>isDue(h,s)), od=s===today()?overdue():[], r=dayPct(s,hs), d=dayRec(s), any=habits().length;
-  const nav=(x,l,i)=>inYear(x)?`<a class="ib" href="#/day/${x}" aria-label="${l}">${ic(i)}</a>`:'<span class="ib ghost"></span>';
-  return hero(m,`<span class="big">${dOf(s)}</span> ${DOW[dow(s)]}`,`<a href="#/month/${m+1}">${MONTHS[m]} 2027</a>, day ${doy(s)} of 365`,nav(addDays(s,-1),'Previous day','left'),nav(addDays(s,1),'Next day','right'),'day')+(s===today()?preNote():'')+
-  `<div class="cols" style="${mv(m)}"><div>
-    <section class="panel"><div class="ph"><h2>Tasks</h2>${ts.length?`<span>${ts.filter(t=>t.done).length} of ${ts.length} done</span>`:''}</div>
+const quickTask=(s,label='Add a task')=>`<form class="quick" data-form="quickTask" data-arg="${s}"><input name="title" maxlength="200" placeholder="${label}" aria-label="${label}" autocomplete="off" required><select name="pri" aria-label="Priority"><option value="1">High</option><option value="2" selected>Normal</option><option value="3">Low</option></select><button class="btn pri">Add</button></form>`;
+function tasksPanel(s){
+  const ts=tasksOn(s), od=s===today()?overdue():[];
+  return `<section class="panel"><div class="ph"><h2>Tasks</h2>${ts.length?`<span>${ts.filter(t=>t.done).length} of ${ts.length} done</span>`:''}</div>
       ${od.length?`<div class="over"><span>${plural(od.length,'task')} left from earlier days</span>${btn('carry','','Move to today','sm')}</div>`:''}
-      <ul class="list">${ts.map(taskRow).join('')}</ul>
-      <form class="quick" data-form="quickTask" data-arg="${s}"><input name="title" maxlength="200" placeholder="Add a task" aria-label="New task" autocomplete="off" required><select name="pri" aria-label="Priority"><option value="1">High</option><option value="2" selected>Normal</option><option value="3">Low</option></select><button class="btn pri">Add</button></form></section>
+      <ul class="list">${ts.map(t=>taskRow(t)).join('')}</ul>${quickTask(s)}</section>`;
+}
+const moodRow=(s,d)=>`<div class="moods" role="group" aria-label="Mood">${MOODS.slice(1).map((x,i)=>`<button type="button" data-act="mood" data-arg="${s}|${i+1}" aria-pressed="${d.mood===i+1}" style="--k:${x.c}"><span aria-hidden="true">${x.e}</span>${x.n}</button>`).join('')}</div>`;
+function vDay(s){
+  const m=mOf(s), ev=eventsOn(s), hs=habits().filter(h=>isDue(h,s)), r=isFuture(s)?{due:0}:dayPct(s,hs), d=dayRec(s), later=isFuture(s), any=habits().length;
+  const nav=(x,l,i)=>inYear(x)?`<a class="ib" href="#/day/${x}" aria-label="${l}">${ic(i)}</a>`:'<span class="ib ghost"></span>';
+  return hero(m,`<span class="big">${dOf(s)}</span> ${DOW[dow(s)]}`,`<a href="#/month/${m+1}">${MONTHS[m]} 2027</a>, day ${doy(s)} of 365${s===FIRST&&later?'. You are planning ahead.':''}`,nav(addDays(s,-1),'Previous day','left'),nav(addDays(s,1),'Next day','right'),'day')+(s===today()?preNote():'')+
+  `<div class="cols" style="${mv(m)}"><div>
+    ${tasksPanel(s)}
     <section class="panel"><div class="ph"><h2>Events</h2>${btn('newEvent',s,ic('plus')+'Add event','sm')}</div>
       ${ev.length?`<ul class="list">${ev.map(e=>`<li><button type="button" class="erow" style="--k:${pick(CATS,e.cat,'fun').c}" data-act="event" data-arg="${esc(e.id)}"><span class="when">${e.time?clock(e.time)+(e.end?`<small>to ${clock(e.end)}</small>`:''):'All day'}</span><span><b>${esc(e.title)}</b><small>${pick(CATS,e.cat,'fun').n}${e.repeat!=='none'?', '+pick(REPEAT,e.repeat,'none').toLowerCase():e.endDate?`, until ${nice(e.endDate)}`:''}</small>${e.notes?`<small>${esc(e.notes)}</small>`:''}</span></button></li>`).join('')}</ul>`:empty('Nothing planned.')}</section>
   </div><div>
     <section class="panel"><div class="ph"><h2>Habits</h2>${r.due?`<span>${r.done} of ${r.due} done</span>`:''}</div>
-      ${hs.length?`<ul class="list">${hs.map(h=>habitRow(h,s)).join('')}</ul>${s>today()?'<p class="hint">You can tick these when the day comes.</p>':''}`:any?empty('No habits are due on this day.'):empty('No habits yet.','<a class="btn pri" href="#/habits">Set up habits</a>')}</section>
-    <section class="panel"><div class="ph"><h2>Mood and journal</h2></div>
-      <div class="moods" role="group" aria-label="Mood">${MOODS.slice(1).map((x,i)=>`<button type="button" data-act="mood" data-arg="${s}|${i+1}" aria-pressed="${d.mood===i+1}" style="--k:${x.c}"><span aria-hidden="true">${x.e}</span>${x.n}</button>`).join('')}</div>
-      <label class="fld">One good thing<input data-save="good" data-arg="${s}" maxlength="500" value="${esc(d.good)}"></label>
+      ${hs.length?`<ul class="list">${hs.map(h=>habitRow(h,s)).join('')}</ul>${later?'<p class="hint">You can tick these when the day comes.</p>':''}`:any?empty('No habits are due on this day.'):empty('No habits yet.','<a class="btn pri" href="#/habits">Set up habits</a>')}</section>
+    <section class="panel"><div class="ph">${later?'<h2>Notes for this day</h2>':'<h2>Mood and journal</h2>'}</div>
+      ${later?'<p class="hint">Mood and journal open when the day comes. You can leave yourself a note now.</p>':moodRow(s,d)}
+      ${later&&!d.good?'':`<label class="fld">One good thing<input data-save="good" data-arg="${s}" maxlength="500" value="${esc(d.good)}"></label>`}
       <label class="fld">Notes<textarea data-save="note" data-arg="${s}" rows="6" maxlength="50000">${esc(d.note)}</textarea></label></section>
   </div></div>`;
 }
 
 /* ---------- habits ---------- */
-const STARTERS=[['💧','Drink water','blue',8,'glasses'],['🚶','Walk 30 minutes','green',1,''],['📖','Read 10 pages','violet',1,''],['😴','In bed by 11','teal',1,''],['🧘','Meditate','pink',1,''],['🧹','Tidy for 10 minutes','orange',1,'']];
+const STARTERS=[['🥗','Eat fruit and veg','blue',5,'portions'],['🚶','Walk 30 minutes','green',1,''],['📖','Read 10 pages','violet',1,''],['😴','In bed by 11','teal',1,''],['🧘','Meditate','pink',1,''],['🧹','Tidy for 10 minutes','orange',1,'']];
 function vHabits(m){
   const hs=habits(), arch=habits(true), t=today(), n=daysIn(m);
   const have=new Set([...hs,...arch].map(h=>h.name));
@@ -130,7 +135,7 @@ function vHabits(m){
   const grid=hs.length?`<div class="hscroll" tabindex="0" role="region" aria-label="Habit grid for ${MONTHS[m]}"><table class="hgrid"><thead><tr><th scope="col" class="stick">Habit</th>${Array.from({length:n},(_,i)=>`<th scope="col" class="${iso(m,i+1)===t?'now':''}"><small>${DOW[dow(iso(m,i+1))][0]}</small>${i+1}</th>`).join('')}<th scope="col">Month</th><th scope="col">Streak</th><th scope="col">Best</th></tr></thead><tbody>
     ${hs.map(h=>{ const k=streaks(h), p=rangePct(iso(m,1),iso(m,n),[h]);
       return `<tr style="--k:${pick(HCOL,h.color,'violet')}"><th scope="row" class="stick"><button type="button" class="hedit" data-act="habit" data-arg="${esc(h.id)}"><span aria-hidden="true">${esc(h.icon)}</span><span>${esc(h.name)}</span></button></th>${Array.from({length:n},(_,i)=>{ const s=iso(m,i+1), v=logN(h,s), dn=v>=h.target;
-        return `<td>${isDue(h,s)?`<button type="button" class="hc" data-act="log" data-arg="${esc(h.id)}|${s}" ${s>t?'disabled':''} aria-pressed="${dn}" aria-label="${esc(h.name)}, ${nice(s)}${h.target>1?`, ${v} of ${h.target}`:''}" style="--p:${Math.min(1,v/h.target)}">${dn?ic('check'):h.target>1&&v?v:''}</button>`:'<span class="rest" title="Not due"></span>'}</td>`; }).join('')}
+        return `<td>${isDue(h,s)?`<button type="button" class="hc" data-act="log" data-arg="${esc(h.id)}|${s}" ${isFuture(s)?'disabled':''} aria-pressed="${dn}" aria-label="${esc(h.name)}, ${nice(s)}${h.target>1?`, ${v} of ${h.target}`:''}" style="--p:${Math.min(1,v/h.target)}">${dn?ic('check'):h.target>1&&v?v:''}</button>`:'<span class="rest" title="Not due"></span>'}</td>`; }).join('')}
         <td class="num">${p.pct===null?'–':Math.round(p.pct*100)+'%'}</td><td class="num">${k.now}</td><td class="num">${k.best}</td></tr>`; }).join('')}</tbody></table></div>`:'';
   return hero(m,'Habits',`${MONTHS[m]} 2027`,m?`<a class="ib" href="#/habits/${m}" aria-label="Previous month">${ic('left')}</a>`:'<span class="ib ghost"></span>',m<11?`<a class="ib" href="#/habits/${m+2}" aria-label="Next month">${ic('right')}</a>`:'<span class="ib ghost"></span>')+preNote()+
   `<div style="${mv(m)}"><div class="bar"><p>${hs.length?'Tap a square to tick it off. Tap the habit name to edit it.':'Pick a few habits to start with, or make your own.'}</p>${btn('newHabit','',ic('plus')+'New habit','pri')}</div>
@@ -155,7 +160,7 @@ function vJournal(){
   const t=today(), m=mOf(t), es=Store.all('day').map(d=>({...d,s:d.id.slice(4)})).filter(d=>inYear(d.s)&&(d.note||d.good)).sort((a,b)=>b.s.localeCompare(a.s));
   let px=`<span></span>${MONTHS.map(x=>`<b title="${x}">${x[0]}</b>`).join('')}`;
   for(let d=1;d<=31;d++){ px+=`<b>${d%5===0||d===1?d:''}</b>`; for(let k=0;k<12;k++){ if(d>daysIn(k)){ px+='<i></i>'; continue; } const s=iso(k,d), x=MOODS[dayRec(s).mood]; px+=`<a href="#/day/${s}" tabindex="${x?0:-1}" style="${x?'background:'+x.c:''}" aria-label="${nice(s)}: ${x?x.n:'no mood'}" data-tip="${nice(s)}: ${x?x.n:'no mood logged'}"></a>`; } }
-  return hero(m,'Journal',es.length?plural(es.length,'entry').replace('entrys','entries'):'A few lines a day')+`<div class="cols jr" style="${mv(m)}"><div><div class="bar"><p></p><a class="btn pri" href="#/day/${t}">Write today’s entry</a></div>
+  return hero(m,'Journal',es.length?plural(es.length,'entry').replace('entrys','entries'):'A few lines a day')+`<div class="cols jr" style="${mv(m)}"><div><div class="bar"><p></p>${isFuture(t)?'<span class="hint">Your journal opens on 1 January.</span>':`<a class="btn pri" href="#/day/${t}">Write today’s entry</a>`}</div>
     ${es.length?es.map(d=>`<a class="entry" href="#/day/${d.s}"><h3>${nice(d.s,1)}${MOODS[d.mood]?` <span title="${MOODS[d.mood].n}">${MOODS[d.mood].e}</span>`:''}</h3>${d.good?`<p class="good">${esc(d.good)}</p>`:''}${d.note?`<p class="body">${esc(d.note.length>400?d.note.slice(0,400)+'…':d.note)}</p>`:''}</a>`).join(''):empty('Your entries will be listed here, newest first.')}</div>
     <section class="panel"><h2>Year in colour</h2><div class="key">${MOODS.slice(1).map(x=>`<span><i class="sw" style="background:${x.c}"></i>${x.n}</span>`).join('')}</div><div class="pixels">${px}</div></section></div>`;
 }
@@ -168,13 +173,13 @@ function vStats(){
   const pc=x=>x===null?'–':Math.round(x*100)+'%';
   const bars=(rows,label)=>`<div class="bars" role="img" aria-label="${label}: ${rows.map(r=>`${r.full} ${r.v===null?'no data':pc(r.v)}`).join(', ')}" style="--n:${rows.length}">${rows.map(r=>`<div class="bcol" data-tip="${r.full}: ${r.v===null?'no data yet':`${pc(r.v)} (${r.done} of ${r.due})`}"><div class="btrack">${r.v===null?'':`<i style="height:${r.v*100}%"></i>`}</div><b>${r.l}</b></div>`).join('')}</div>`;
   const mon=MONTHS.map((x,i)=>{ const r=rangePct(iso(i,1),iso(i,daysIn(i)),hs); return {l:x[0],full:x,v:r.pct,done:r.done,due:r.due}; });
-  const days=ALL_DAYS.filter(s=>s<=t).map(s=>[s,dayPct(s,hs)]);
+  const days=ALL_DAYS.filter(s=>!isFuture(s)).map(s=>[s,dayPct(s,hs)]);
   const wk=dows().map(d=>{ let a=0,b=0; for(const [s,r] of days) if(dow(s)===d){ a+=r.done; b+=r.due; } return {l:DOW[d].slice(0,3),full:DOW[d],v:b?a/b:null,done:a,due:b}; });
   const by=Object.fromEntries(days); let heat='<i></i>'.repeat(lead(0));
   for(const s of ALL_DAYS){ const r=by[s]; heat+=`<a tabindex="-1" href="#/day/${s}" class="${r?.due?'h'+Math.ceil(r.pct*4):''}" data-tip="${nice(s)}: ${r?.due?`${r.done} of ${r.due} habits`:'nothing due'}"></a>`; }
   const mc=[5,4,3,2,1].map(i=>({...MOODS[i],k:moods.filter(d=>d.mood===i).length})), mx=Math.max(1,...mc.map(x=>x.k));
-  return hero(m,'Stats',`1 January to ${nice(t).slice(4)}`)+`<div style="${mv(m)}">
-    <div class="tiles">${tile('Habits completed',pc(all.pct),all.due?`${all.done} of ${all.due} so far`:'No habits due yet')}${tile('Longest current streak',top?top.now:0,top&&top.now?esc(top.h.name):'Tick a habit to begin')}${tile('Tasks done',ts.filter(x=>x.done).length,`of ${ts.length} added`)}${tile('Goals finished',Store.all('goal').filter(g=>g.done).length,`of ${Store.all('goal').length} set`)}</div>
+  return hero(m,'Stats',isFuture(FIRST)?'Starts on 1 January':`1 January to ${nice(t).slice(4)}`)+`<div style="${mv(m)}">
+    <div class="tiles">${tile('Habits completed',pc(all.pct),all.due?`${all.done} of ${all.due} so far`:'No habits due yet')}${tile('Longest streak now',top?top.now:0,top&&top.now?esc(top.h.name):'Tick a habit to begin')}${tile('Tasks done',ts.filter(x=>x.done).length,`of ${ts.length} added`)}${tile('Goals finished',Store.all('goal').filter(g=>g.done).length,`of ${Store.all('goal').length} set`)}</div>
     ${!hs.length&&!moods.length?empty('Charts fill in as you tick habits and log moods.','<a class="btn pri" href="#/habits">Set up habits</a> <a class="btn" href="?demo#/stats">See a sample year</a>'):`
     <section class="panel"><h2>Habit completion by day</h2><div class="hscroll" tabindex="0" role="region" aria-label="Habit heatmap"><div class="heat"><div class="hm">${MONTHS.map((x,i)=>`<b style="grid-column:${Math.floor((lead(0)+doy(iso(i,1))-1)/7)+1}">${x.slice(0,3)}</b>`).join('')}</div><div class="hd">${heat}</div></div></div><div class="key"><span>None done</span><i class="sw h0"></i><i class="sw h1"></i><i class="sw h2"></i><i class="sw h3"></i><i class="sw h4"></i><span>All done</span></div></section>
     <div class="cols even"><section class="panel"><h2>Completion by month</h2>${bars(mon,'Habit completion by month')}<details><summary>Show as table</summary><table class="plain"><tr><th>Month</th><th>Done</th><th>Due</th><th>Rate</th></tr>${mon.map(r=>`<tr><td>${r.full}</td><td>${r.done}</td><td>${r.due}</td><td>${pc(r.v)}</td></tr>`).join('')}</table></details></section>
@@ -197,7 +202,7 @@ function vSettings(){
       <label class="fld">Week starts on<select data-change="weekStart"><option value="1" ${s.weekStart?'selected':''}>Monday</option><option value="0" ${s.weekStart?'':'selected'}>Sunday</option></select></label>
       <label class="fld">Appearance<select data-change="theme"><option value="">Same as device</option><option value="light" ${th==='light'?'selected':''}>Light</option><option value="dark" ${th==='dark'?'selected':''}>Dark</option></select></label></section>
     <section class="panel"><h2>Backup</h2><p>Save everything to a file, or bring back an earlier backup.</p><div class="row">${btn('export','','Export backup')}<label class="btn">Restore backup<input type="file" accept=".json,application/json" data-change="import" class="vh"></label>${btn('print','','Print year')}</div></section>
-    ${DEMO?'':'<section class="panel"><h2>Look around</h2><p>See how the planner looks after a few months of use. Your own data is not touched.</p><a class="btn" href="?demo#/year">Open sample year</a></section>'}
+    ${DEMO?'':'<section class="panel"><h2>Look around</h2><p>See how the planner looks after a few months of use. Your own data is not touched.</p><a class="btn" href="?demo#/home">Open sample year</a></section>'}
     <section class="panel"><h2>Keyboard shortcuts</h2><p class="keys"><span><kbd>O</kbd> Dashboard</span><span><kbd>R</kbd> Recovery</span><span><kbd>W</kbd> Training week</span><span><kbd>F</kbd> Fuel</span><span><kbd>T</kbd> Day</span><span><kbd>Y</kbd> Year</span><span><kbd>M</kbd> Month</span><span><kbd>H</kbd> Habits</span><span><kbd>N</kbd> New event</span><span><kbd>/</kbd> Search</span><span><kbd>←</kbd> <kbd>→</kbd> Previous or next</span></p></section></div>`;
 }
 const STATUS={off:['On this device','' ],guest:['Sign in to sync',''],expired:['Sign in again to sync',''],syncing:['Syncing…','Syncing now.'],synced:['Synced','Everything is synced.'],offline:['Offline','You are offline. Changes will sync later.'],error:['Sync problem','The last sync failed. It will try again within a minute.']};

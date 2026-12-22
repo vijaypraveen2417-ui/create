@@ -51,6 +51,7 @@ const ALL_DAYS = Array.from({length:365},(_,i)=>addDays(FIRST,i));
 const DEMO = new URLSearchParams(location.search).has('demo');
 const realToday = () => { if (DEMO) return '2027-08-19'; const n=new Date(); return `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`; };
 // Outside 2027 the planner treats the nearest day of the year as today.
+const isFuture = s => s>realToday();
 const today = () => { const t=realToday(); return t<FIRST?FIRST:t>LAST?LAST:t; };
 // Training data may start before 2027, so that WHOOP history and baselines are ready on day one.
 const AFIRST = '2026-11-01';

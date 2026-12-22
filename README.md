@@ -55,7 +55,7 @@ The first update brings in 60 days (from 1 November 2026 at the earliest). After
 
 ### How the daily advice works
 
-It starts from WHOOP's zones: green (67% and up) is push, yellow (34 to 66%) is maintain, red is recover. It eases off by one level if two or more of these are true: HRV more than 15% below your 30-day average, resting heart rate 5 or more beats above it, sleep under 70% of need, or strain of 14 or more on both of the last two days. The suggested strain ranges are this app's own guide, not WHOOP's target. It is not medical advice.
+It starts from WHOOP's zones: green (67% and up) is push, yellow (34 to 66%) is maintain, red is recover. It eases off by one level if any of these is true on a green day, or two or more on a yellow day: HRV more than 15% below your 30-day average, resting heart rate 5 or more beats above it, sleep under 70% of need, or strain of 14 or more on both of the last two days. The suggested strain ranges are this app's own guide, not WHOOP's target. It is not medical advice.
 
 ## Files
 

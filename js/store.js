@@ -36,7 +36,7 @@ const Store = {
 };
 
 // Body numbers kept per day: name, lowest, highest
-const BIO=[['rec',0,100],['hrv',0,400],['rhr',0,200],['strain',0,21],['sleep',0,1440],['need',0,1440],['kcal',0,20000],['steps',0,200000]];
+const BIO=[['rec',0,100],['feel',0,3],['hrv',0,400],['rhr',0,200],['strain',0,21],['sleep',0,1440],['need',0,1440],['kcal',0,20000],['steps',0,200000]];
 // Turn untrusted data (an imported file) into a safe record, or null.
 function cleanRecord(r){
   if(!r||typeof r!=='object'||typeof r.id!=='string'||!r.id||r.id.length>200||!KINDS.includes(r.kind)||!r.data||typeof r.data!=='object') return null;
@@ -57,7 +57,7 @@ function cleanRecord(r){
     case 'fuel': if(r.id!=='fuel_'+x.date||!inSpan(x.date)) return null; data={date:x.date,water:num(x.water,0,20000,0),meals:(Array.isArray(x.meals)?x.meals:[]).slice(0,50).map(m=>({n:s(m?.n,80),p:num(m?.p,0,500,0),k:num(m?.k,0,10000,0)}))}; break;
     case 'body': if(r.id!=='body_'+x.date||!inSpan(x.date)) return null; data={date:x.date,kg:dec(x.kg,0,400),waist:dec(x.waist,0,300)}; break;
     case 'athlete': if(r.id!=='athlete') return null; data={protein:num(x.protein,0,500,0),kcal:num(x.kcal,0,15000,0),water:num(x.water,0,20000,0)}; break;
-    case 'settings': if(r.id!=='settings') return null; data={name:s(x.name,60),weekStart:x.weekStart===0?0:1}; break;
+    case 'settings': if(r.id!=='settings') return null; data={name:s(x.name,60),weekStart:x.weekStart===0?0:1,...(x.noSetup?{noSetup:true}:{})}; break;
   }
   return {id:r.id,kind:r.kind,data};
 }
@@ -71,7 +71,7 @@ const logN=(h,s)=>Store.get(`log_${h.id}_${s}`)?.n||0;
 const isDue=(h,s)=>s>=h.start&&h.days.includes(dow(s));
 const isDone=(h,s)=>logN(h,s)>=h.target;
 function dayPct(s,hs){ let due=0,done=0; for(const h of hs) if(isDue(h,s)){ due++; if(isDone(h,s)) done++; } return {due,done,pct:due?done/due:null}; }
-function rangePct(from,to,hs){ let due=0,done=0; const end=to>today()?today():to; for(let s=from;s<=end;s=addDays(s,1)){ const r=dayPct(s,hs); due+=r.due; done+=r.done; } return {due,done,pct:due?done/due:null}; }
+function rangePct(from,to,hs){ let due=0,done=0; const end=isFuture(to)?realToday():to; for(let s=from;s<=end;s=addDays(s,1)){ const r=dayPct(s,hs); due+=r.due; done+=r.done; } return {due,done,pct:due?done/due:null}; }
 function streaks(h){
   let run=0,best=0; const t=today();
   for(let s=h.start;s<=t;s=addDays(s,1)){
@@ -108,14 +108,17 @@ const VERDICT=[
   {t:'Push today',c:'#3CCB7F',on:'#04240F',r:'14 to 18',p:'A good day for your hardest session.'}];
 // Your own normal: the average of the 30 days before, once there are at least 7 readings.
 function baseline(k,s){ const v=[]; for(let i=1;i<=30;i++){ const x=bio(addDays(s,-i))[k]; if(x) v.push(x); } return v.length<7?null:v.reduce((a,b)=>a+b,0)/v.length; }
+// Recovery decides the level. Without it, how the person feels does.
 function readiness(s){
-  const b=bio(s); if(!b.rec) return null;
+  const b=bio(s); if(!b.rec&&!b.feel) return null;
   const hb=baseline('hrv',s), rb=baseline('rhr',s), y=bio(addDays(s,-1)).strain, y2=bio(addDays(s,-2)).strain, warn=[];
   if(hb&&b.hrv&&b.hrv<hb*.85) warn.push(`HRV is well below your normal of ${Math.round(hb)} ms`);
   if(rb&&b.rhr&&b.rhr>=rb+5) warn.push(`resting heart rate is ${Math.round(b.rhr-rb)} beats above normal`);
   if(b.sleep&&b.need&&b.sleep/b.need<.7) warn.push('you slept less than 70% of what you needed');
+  else if(b.sleep&&!b.need&&b.sleep<330) warn.push(`you slept only ${hm(b.sleep)}`);
   if(y>=14&&y2>=14) warn.push('the last two days were both hard');
-  let lvl=zone(b.rec); const eased=warn.length>1&&lvl>0; if(eased) lvl--;
+  // One warning is enough to hold back a hard day; an ordinary day needs two.
+  let lvl=b.rec?zone(b.rec):b.feel-1; const eased=(lvl===2&&warn.length>0)||(lvl===1&&warn.length>1); if(eased) lvl--;
   return {lvl,warn,eased,...VERDICT[lvl]};
 }
 // Best sets per exercise, ranked by estimated one-rep max (Epley formula, sets of 12 or fewer).

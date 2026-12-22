@@ -20,9 +20,10 @@ function renderTop(){
   $('#top').innerHTML=`${DEMO?'<div class="demo">Sample data. <a href="./">Go to my planner</a></div>':`<button type="button" class="stat s-${Sync.state}" data-act="status"><i></i>${s[0]}</button>`}<span class="sp"></span>${icon('search','','Search','search')}${icon('theme','','Switch light or dark','sun')}`;
 }
 function render(){
-  const main=$('#main'), a=document.activeElement, k=a&&main.contains(a)&&a.dataset.act?[a.dataset.act,a.dataset.arg]:null, sx=$$('.hscroll',main).map(e=>e.scrollLeft);
+  flush(); const main=$('#main'), typed=$('.quick input',main)?.value, a=document.activeElement, k=a&&main.contains(a)&&a.dataset.act?[a.dataset.act,a.dataset.arg]:null, sx=$$('.hscroll',main).map(e=>e.scrollLeft);
   main.innerHTML=VIEWS[route.v](route.a);
   $$('.hscroll',main).forEach((e,i)=>{ if(sx[i]!==undefined) e.scrollLeft=sx[i]; });
+  if(typed&&$('.quick input',main)) $('.quick input',main).value=typed;
   if(k) $$('[data-act]',main).find(e=>e.dataset.act===k[0]&&e.dataset.arg===k[1])?.focus({preventScroll:true});
 }
 function renderAll(){ flush(); renderNav(); renderTop(); render(); }
@@ -106,7 +107,7 @@ const ACT={...ATHLETE_ACT,
   log(a){ step(a,1); }, logDown(a){ step(a,-1); },
   taskDone(a){ Store.patch(a,{done:!Store.get(a).done}); render(); },
   carry(){ const o=overdue(); for(const t of o) Store._write(t.id,'task',{...Store.get(t.id),date:today()}); Store.changed(); render(); toast(`${plural(o.length,'task')} moved to today`,()=>{ for(const {id,...d} of o) Store._write(id,'task',d); Store.changed(); }); },
-  mood(a){ const [s,n]=a.split('|'); flush(); Store.patch('day_'+s,{...dayRec(s),mood:dayRec(s).mood===+n?0:+n},'day'); render(); },
+  mood(a){ const [s,n]=a.split('|'); if(isFuture(s)) return; flush(); Store.patch('day_'+s,{...dayRec(s),mood:dayRec(s).mood===+n?0:+n},'day'); render(); },
   starter(a){ const x=STARTERS[a]; Store.put('habit',{name:x[1],icon:x[0],color:x[2],target:x[3],unit:x[4],days:[0,1,2,3,4,5,6],start:today(),archived:false,made:Date.now()}); render(); },
   step(a){ const i=a.lastIndexOf('|'), id=a.slice(0,i), g=Store.get(id); Store.patch(id,{steps:g.steps.map((s,k)=>k===+a.slice(i+1)?{...s,done:!s.done}:s)}); render(); },
   goalDone(a){ Store.patch(a,{done:!Store.get(a).done}); render(); },
@@ -114,7 +115,7 @@ const ACT={...ATHLETE_ACT,
   export(){ flush(); const b=new Blob([JSON.stringify({app:'planner-2027',version:1,exported:new Date().toISOString(),records:Object.values(Store.recs).filter(r=>!r.d).map(({id,kind,data})=>({id,kind,data}))},null,1)],{type:'application/json'}), l=document.createElement('a'); l.href=URL.createObjectURL(b); l.download=`planner-2027-${realToday()}.json`; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),5000); toast('Backup saved to your downloads'); },
 };
 function step(a,by){
-  const i=a.lastIndexOf('|'), hid=a.slice(0,i), s=a.slice(i+1), h=Store.get(hid); if(!h||s>today()) return;
+  const i=a.lastIndexOf('|'), hid=a.slice(0,i), s=a.slice(i+1), h=Store.get(hid); if(!h||isFuture(s)) return;
   const n=logN({id:hid},s), v=by<0?Math.max(0,n-1):n>=h.target?0:n+1;
   Store.put('log',{h:hid,date:s,n:v},`log_${hid}_${s}`); render();
 }
@@ -136,6 +137,7 @@ addEventListener('pagehide',flush); document.addEventListener('visibilitychange'
 
 document.addEventListener('change',async e=>{ const k=e.target.dataset.change, v=e.target.value; if(!k) return;
   if(k==='theme') setTheme(v);
+  if(k==='wtype') sessionFields(v);
   if(k==='weekStart'){ flush(); Store.patch('settings',{...settings(),weekStart:+v},'settings'); }
   if(k==='import'){ const f=e.target.files[0]; e.target.value=''; if(!f) return; let rs;
     try{ const j=JSON.parse(await f.text()); if(j.app!=='planner-2027'||!Array.isArray(j.records)) throw 0; rs=j.records.map(cleanRecord).filter(Boolean); }catch{ toast('That file is not a backup from this planner'); return; }
@@ -146,7 +148,7 @@ document.addEventListener('submit',async e=>{
   const f=e.target, k=f.dataset.form; if(!k) return; e.preventDefault();
   const d=new FormData(f), v=n=>String(d.get(n)??'').trim(), id=f.dataset.arg, err=m=>{ $('.err',f).textContent=m; };
   if(k==='auth') return authSubmit(f,id,v,d,err);
-  if(k==='quickTask'){ if(!v('title')) return; Store.put('task',{title:v('title'),date:id,pri:+v('pri'),cat:'home',done:false,made:Date.now()}); render(); $('.quick input').focus(); return; }
+  if(k==='quickTask'){ if(!v('title')) return; Store.put('task',{title:v('title'),date:id,pri:+v('pri'),cat:'home',done:false,made:Date.now()}); f.reset(); render(); $('.quick input').focus(); return; }
   if(ATHLETE_FORM[k]){ const m=ATHLETE_FORM[k](v,d,id,err); if(m){ if($('#dlg').open) closeDlg(); render(); toast(m); } return; }
   if((k==='habit'?v('name'):v('title'))===''){ return; }
   if(k==='event'){
@@ -193,7 +195,7 @@ document.addEventListener('pointerover',tip); document.addEventListener('focusin
 /* sample year, kept in memory only */
 function seedDemo(){
   let q=7; const rnd=()=>(q=(q*16807)%2147483647)/2147483647, add=(k,d,id=uid())=>{ Store.recs[id]={id,kind:k,data:d,u:1,d:false,p:0}; return id; };
-  const H=[['💧','Drink water','blue',8,'glasses',.8],['🚶','Walk 30 minutes','green',1,'',.72],['📖','Read 10 pages','violet',1,'',.64],['🧘','Meditate','pink',1,'',.5],['🧹','Tidy for 10 minutes','orange',1,'',.6]];
+  const H=[['🥗','Eat fruit and veg','blue',5,'portions',.8],['🚶','Walk 30 minutes','green',1,'',.72],['📖','Read 10 pages','violet',1,'',.64],['🧘','Meditate','pink',1,'',.5],['🧹','Tidy for 10 minutes','orange',1,'',.6]];
   H.forEach((h,i)=>{ const id='demo'+i, days=i===4?[1,3,6]:i===1?[1,2,3,4,5]:[0,1,2,3,4,5,6]; add('habit',{icon:h[0],name:h[1],color:h[2],target:h[3],unit:h[4],days,start:FIRST,archived:false,made:i},id);
     for(const s of ALL_DAYS){ if(s>today()) break; const p=Math.min(.97,h[5]+mOf(s)*.025-(dow(s)%6?0:.15)), ok=s>='2027-08-10'&&s<today()?i<3:rnd()<p; const n=ok?h[3]:h[3]>1?Math.floor(rnd()*h[3]):0; if(n) add('log',{h:id,date:s,n},`log_${id}_${s}`); } });
   for(const s of ALL_DAYS){ if(s>today()) break; if(rnd()<.85){ const x=rnd()+mOf(s)*.02; add('day',{mood:x<.06?1:x<.18?2:x<.42?3:x<.8?4:5,note:s==='2027-08-18'?'Long evening walk by the lake. Finished the last chapter and started planning the September trip.':s==='2027-08-15'?'Quiet Sunday. Cooked for everyone and called two old friends.':'',good:s==='2027-08-18'?'The first cool evening in weeks':''},'day_'+s); } }
