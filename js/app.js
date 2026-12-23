@@ -96,7 +96,7 @@ function openAuth(mode){
 }
 
 /* ---------- actions ---------- */
-const ACT={...ATHLETE_ACT,
+const ACT={...ATHLETE_ACT,...SNAP_ACT,
   close:closeDlg, more(){ openDlg(`${head('More')}<div class="moregrid">${NAV.slice(4).map(([k,i,l])=>`<a href="#/${k}" data-act="close">${ic(i)}${l}</a>`).join('')}</div>`); },
   overlay(a){ overlay=a; render(); }, search:searchDlg, auth:openAuth, status(){ if(Sync.state==='guest'||Sync.state==='expired') openAuth('in'); else location.hash='#/settings'; },
   theme(){ const r=document.documentElement, dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches; setTheme(dark?'light':'dark'); render(); },
@@ -138,6 +138,7 @@ addEventListener('pagehide',flush); document.addEventListener('visibilitychange'
 document.addEventListener('change',async e=>{ const k=e.target.dataset.change, v=e.target.value; if(!k) return;
   if(k==='theme') setTheme(v);
   if(k==='wtype') sessionFields(v);
+  if(k==='snapFile'){ const f=e.target.files[0]; e.target.value=''; snapFile(f); }
   if(k==='weekStart'){ flush(); Store.patch('settings',{...settings(),weekStart:+v},'settings'); }
   if(k==='import'){ const f=e.target.files[0]; e.target.value=''; if(!f) return; let rs;
     try{ const j=JSON.parse(await f.text()); if(j.app!=='planner-2027'||!Array.isArray(j.records)) throw 0; rs=j.records.map(cleanRecord).filter(Boolean); }catch{ toast('That file is not a backup from this planner'); return; }
@@ -149,7 +150,7 @@ document.addEventListener('submit',async e=>{
   const d=new FormData(f), v=n=>String(d.get(n)??'').trim(), id=f.dataset.arg, err=m=>{ $('.err',f).textContent=m; };
   if(k==='auth') return authSubmit(f,id,v,d,err);
   if(k==='quickTask'){ if(!v('title')) return; Store.put('task',{title:v('title'),date:id,pri:+v('pri'),cat:'home',done:false,made:Date.now()}); f.reset(); render(); $('.quick input').focus(); return; }
-  if(ATHLETE_FORM[k]){ const m=ATHLETE_FORM[k](v,d,id,err); if(m){ if($('#dlg').open) closeDlg(); render(); toast(m); } return; }
+  const F=ATHLETE_FORM[k]||SNAP_FORM[k]; if(F){ const m=F(v,d,id,err); if(m){ if($('#dlg').open) closeDlg(); render(); toast(m); } return; }
   if((k==='habit'?v('name'):v('title'))===''){ return; }
   if(k==='event'){
     if(v('endDate')&&v('endDate')<v('date')) return err('The last day is before the first day.');

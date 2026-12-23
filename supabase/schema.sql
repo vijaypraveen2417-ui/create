@@ -67,3 +67,13 @@ begin
 end $$;
 revoke all on function public.whoop_app_keys() from public, anon, authenticated;
 grant execute on function public.whoop_app_keys() to service_role;
+
+-- Lets the "meal" Edge Function, and nobody else, read the photo AI key from the Vault.
+create or replace function public.meal_ai_key()
+returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (select decrypted_secret from vault.decrypted_secrets
+          where upper(trim(name)) = 'GEMINI_API_KEY' order by updated_at desc limit 1);
+end $$;
+revoke all on function public.meal_ai_key() from public, anon, authenticated;
+grant execute on function public.meal_ai_key() to service_role;

@@ -164,6 +164,15 @@ textarea{resize:vertical}input:focus,select:focus,textarea:focus{outline:0;borde
  .rgrid{gap:0 12px;align-items:end}.rgrid .rec{grid-row:1;order:0}.radv{grid-column:1/-1}.ready .rec strong{font-size:3.9rem}.ready .rec.word strong{font-size:2.2rem}.ready h1{font-size:2.05rem}.ready .rec span{font-size:.875rem}.feel{display:grid!important;grid-template-columns:repeat(3,1fr)}.feel .btn{padding:8px 4px;font-size:1rem}
  .ready .vit{display:grid;grid-template-columns:repeat(4,auto);gap:0 10px;margin-top:14px;padding-top:10px}.ready .vit b{font-size:1.15rem}.ready .vit span,.ready .vit small{font-size:.75rem;line-height:1.3}}
 
+/* snap a meal */
+.snapbtn{flex:1 0 auto}.snaprow{margin:14px 0}.snaprow label{position:relative;cursor:pointer;flex:1}.snaprow input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0}.snaprow label:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.shot{display:block;width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-bottom:14px}.shot.busy{animation:busy 1.4s ease-in-out infinite alternate}@keyframes busy{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.shot.busy{animation:none}}
+.snaphead{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:end}.snaphead img{width:84px;height:84px;object-fit:cover;border-radius:16px;margin-bottom:14px}
+.big4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.big4 div{background:var(--c);color:var(--on);border-radius:14px;padding:10px 12px}.big4 span{display:block;font-size:.875rem;font-weight:600}.big4 b{font:800 1.25rem var(--disp)}
+.foods li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;min-height:52px;font-weight:600}.foods .sub{font-weight:400}.foods input{width:84px;margin:0;text-align:right}.foods label{display:flex;align-items:center;gap:6px}
+.nuts td:nth-child(n+2){text-align:right}#dlg summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}.again{background:var(--soft);border-radius:16px;padding:14px;margin:6px 0 12px}.again p{margin:0 0 8px}
+@media(max-width:480px){.big4{grid-template-columns:1fr 1fr}}
+
 /* dialog, toast, tip */
 dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:20px 22px;overflow-y:auto}dialog::backdrop{background:rgb(20 12 30/.6)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}.foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}

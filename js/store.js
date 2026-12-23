@@ -36,6 +36,8 @@ const Store = {
 };
 
 // Body numbers kept per day: name, lowest, highest
+// Nutrients read from meal photos: key, label, unit, US daily value for adults
+const NUTS=[['c','Carbs','g',275],['f','Fat','g',78],['fb','Fibre','g',28],['su','Sugars','g',0],['sf','Saturated fat','g',20],['na','Sodium','mg',2300],['k','Potassium','mg',4700],['ca','Calcium','mg',1300],['fe','Iron','mg',18],['mg','Magnesium','mg',420],['zn','Zinc','mg',11],['va','Vitamin A','µg',900],['vc','Vitamin C','mg',90],['vd','Vitamin D','µg',20],['b12','Vitamin B12','µg',2.4]];
 const BIO=[['rec',0,100],['feel',0,3],['hrv',0,400],['rhr',0,200],['strain',0,21],['sleep',0,1440],['need',0,1440],['kcal',0,20000],['steps',0,200000]];
 // Turn untrusted data (an imported file) into a safe record, or null.
 function cleanRecord(r){
@@ -54,7 +56,7 @@ function cleanRecord(r){
     case 'bio': if(r.id!=='bio_'+x.date||!inSpan(x.date)) return null; data={date:x.date}; for(const [k,a,b] of BIO) if(Number.isFinite(x[k])) data[k]=Math.min(b,Math.max(a,x[k])); break;
     case 'workout': if(!inSpan(x.date)) return null; data={date:x.date,type:x.type in WTYPE?x.type:'other',title:s(x.title,120),done:!!x.done,min:num(x.min,0,1440,0),rpe:num(x.rpe,0,10,0),km:dec(x.km,0,1000),strain:dec(x.strain,0,21),hr:num(x.hr,0,250,0),notes:s(x.notes),whoopId:s(x.whoopId,64),made:num(x.made,0,9e15,0),
       sets:(Array.isArray(x.sets)?x.sets:[]).slice(0,60).map(e=>({ex:s(e?.ex,80),sets:num(e?.sets,1,99,1),reps:num(e?.reps,1,999,1),kg:dec(e?.kg,0,1000)})).filter(e=>e.ex)}; break;
-    case 'fuel': if(r.id!=='fuel_'+x.date||!inSpan(x.date)) return null; data={date:x.date,water:num(x.water,0,20000,0),meals:(Array.isArray(x.meals)?x.meals:[]).slice(0,50).map(m=>({n:s(m?.n,80),p:num(m?.p,0,500,0),k:num(m?.k,0,10000,0)}))}; break;
+    case 'fuel': if(r.id!=='fuel_'+x.date||!inSpan(x.date)) return null; data={date:x.date,water:num(x.water,0,20000,0),meals:(Array.isArray(x.meals)?x.meals:[]).slice(0,50).map(m=>({n:s(m?.n,80),p:num(m?.p,0,500,0),k:num(m?.k,0,10000,0),...(m?.x&&typeof m.x==='object'?{x:Object.fromEntries(NUTS.map(([k])=>[k,num(m.x[k],0,99999,0)]))}:{})}))}; break;
     case 'body': if(r.id!=='body_'+x.date||!inSpan(x.date)) return null; data={date:x.date,kg:dec(x.kg,0,400),waist:dec(x.waist,0,300)}; break;
     case 'athlete': if(r.id!=='athlete') return null; data={protein:num(x.protein,0,500,0),kcal:num(x.kcal,0,15000,0),water:num(x.water,0,20000,0)}; break;
     case 'settings': if(r.id!=='settings') return null; data={name:s(x.name,60),weekStart:x.weekStart===0?0:1,...(x.noSetup?{noSetup:true}:{})}; break;
