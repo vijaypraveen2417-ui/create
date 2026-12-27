@@ -4,8 +4,8 @@
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // All of these have a free tier. The next one is tried when one is busy or used up.
-const MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
-const WAIT = Number(Deno.env.get('MEAL_WAIT_MS')) || 15_000; // before the next model is asked as well
+const MODELS = ['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const WAIT = Number(Deno.env.get('MEAL_WAIT_MS')) || 6_000; // before the next model is asked as well
 const MAX_IMAGE = 3_000_000; // base64 characters, about 2 MB
 const CORS = {
   'Access-Control-Allow-Origin': '*',
