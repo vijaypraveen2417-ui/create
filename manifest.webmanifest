@@ -1,0 +1,17 @@
+{
+  "name": "Gratitude Garden 2027",
+  "short_name": "Garden",
+  "description": "One good thing a day, grown into a year of flowers.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#cfe2f0",
+  "theme_color": "#cfe2f0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

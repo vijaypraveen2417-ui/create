@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gratitude Garden 2027</title>
+<meta name="description" content="One good thing a day, grown into a year of flowers.">
+<meta name="theme-color" content="#cfe2f0">
+<meta name="apple-mobile-web-app-title" content="Garden">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/averia-serif-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<p class="sample-bar" id="sampleBar" hidden>Sample garden. Nothing here is saved. <a href="./">Leave sample</a></p>
+
+<main id="jarView">
+  <header class="month">
+    <button class="icon" id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div><h1 id="monthName"></h1><p id="monthNote"></p></div>
+    <button class="icon" id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </header>
+  <canvas id="jar" role="img"></canvas>
+  <div id="todayCard"></div>
+  <div class="calendar" id="calendar" role="group" aria-label="Days of this month"></div>
+</main>
+
+<main id="yearView" hidden>
+  <header class="plain"><h1>2027</h1><p id="yearNote"></p></header>
+  <div class="shelves" id="shelves"></div>
+  <section class="opening" id="opening"></section>
+</main>
+
+<main id="settingsView" hidden>
+  <header class="plain"><h1>Settings</h1></header>
+  <section>
+    <h2>Daily reminder</h2>
+    <p>Adds a daily alert for all of 2027 to your iPhone's Calendar. Choose a time, then tap Add in Calendar.</p>
+    <div class="row"><label for="time">Remind me at</label><select id="time"></select></div>
+    <a class="button" id="addReminder" target="_blank" rel="noopener">Add to Calendar</a>
+    <p class="small">To change the time later, delete the old event in Calendar first.</p>
+  </section>
+  <section id="backupSection">
+    <h2>Backup</h2>
+    <p>Your entries exist only on this phone. Save a copy to Files or iCloud Drive now and then.</p>
+    <p class="small" id="backupNote"></p>
+    <button class="button" id="backup">Save a backup</button>
+    <label class="button quiet" for="restore">Restore from a backup</label>
+    <input type="file" id="restore" class="hidden-input" accept=".json,.txt,application/json,text/plain">
+  </section>
+  <section>
+    <h2>Seasons</h2>
+    <div class="row"><label for="climate">Garden climate</label>
+      <select id="climate"><option value="monsoon">Monsoon</option><option value="north">Northern</option><option value="south">Southern</option></select></div>
+  </section>
+  <section>
+    <h2>How your words grow</h2>
+    <dl>
+      <dt>Colour</dt><dd>How the moment felt.</dd>
+      <dt>Petals</dt><dd>Your first word. Rounded for gratitude, pointed for a best moment.</dd>
+      <dt>Height and fullness</dt><dd>How much you wrote.</dd>
+      <dt>Lean and markings</dt><dd>Your second and third words.</dd>
+    </dl>
+  </section>
+  <section id="sampleSection">
+    <h2>See a full year</h2>
+    <p>Walk through a finished sample garden, including the year-end opening. Your own entries stay untouched.</p>
+    <a class="button quiet" href="./?sample">Open the sample garden</a>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <button data-view="jar"><svg viewBox="0 0 24 24"><path d="M8 3h8M7 6h10M7.5 6v2C5.500 9 5 10 5 12v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6c0-2-.5-3-2.500-4V6M12 18v-5M12 14c-2 0-3-1-3-3 2 0 3 1 3 3zM12 15c2 0 3-1 3-3-2 0-3 1-3 3z"/></svg>Jar</button>
+  <button data-view="year"><svg viewBox="0 0 24 24"><path d="M3 11h18M3 21h18M5 11V6h4v5M10.500 11V6h4v5M16 11V6h4v5M5 21v-5h4v5M10.500 21v-5h4v5M16 21v-5h4v5"/></svg>Year</button>
+  <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Settings</button>
+</nav>
+
+<dialog id="writer" aria-labelledby="writerDate">
+  <form id="writeForm">
+    <header><h2 id="writerDate"></h2><button type="button" class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <canvas id="seedling" aria-hidden="true"></canvas>
+    <fieldset class="kinds"><legend class="sr">What are you writing?</legend>
+      <label><input type="radio" name="kind" value="grateful"><span>Grateful for</span></label>
+      <label><input type="radio" name="kind" value="best"><span>Best thing today</span></label>
+    </fieldset>
+    <label class="sr" for="words">Your entry</label>
+    <textarea id="words" rows="3" maxlength="280" enterkeyhint="enter"></textarea>
+    <fieldset class="moods" id="moods"><legend class="sr">How did it feel?</legend></fieldset>
+    <button class="button" id="plant">Plant it</button>
+  </form>
+</dialog>
+
+<dialog id="reader" aria-labelledby="readerDate">
+  <header><h2 id="readerDate"></h2><button type="button" class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <canvas id="bloom" aria-hidden="true"></canvas>
+  <p id="readerKind"></p>
+  <blockquote id="readerText"></blockquote>
+  <div class="pair"><button class="button quiet" id="removeEntry">Remove</button><button class="button" id="editEntry">Edit</button></div>
+</dialog>
+
+<dialog id="finale" aria-label="Your 2027, opened">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div class="caption" id="caption" aria-live="polite"></div>
+  <button type="button" class="icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="finale-actions"><button class="button" id="nextScene">Next</button></div>
+</dialog>
+
+<section id="install" hidden>
+  <canvas id="installJar" aria-hidden="true"></canvas>
+  <h1>Put the garden on your Home Screen</h1>
+  <p>Your entries live inside the Home Screen app, so add it before you write anything.</p>
+  <ol>
+    <li>Tap Share in Safari. It may be inside the ••• menu.</li>
+    <li>Choose Add to Home Screen, then Add.</li>
+    <li>Open Garden from your Home Screen.</li>
+  </ol>
+  <a class="button quiet" href="./?sample">Look around a sample garden</a>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+<noscript><p>Gratitude Garden needs JavaScript to run.</p></noscript>
+</body>
+</html>
