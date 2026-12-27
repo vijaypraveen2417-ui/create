@@ -5,6 +5,7 @@
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // All of these have a free tier. The next one is tried when one is busy or used up.
 const MODELS = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+const WAIT = Number(Deno.env.get('MEAL_WAIT_MS')) || 15_000; // before the next model is asked as well
 const MAX_IMAGE = 3_000_000; // base64 characters, about 2 MB
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -111,26 +112,35 @@ async function look(image: string, note: string) {
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: image } }, { text: note ? `Estimate this meal. My note: ${note}` : 'Estimate this meal.' }] }],
-    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA },
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'medium' } },
   });
   let full = false;
-  for (const m of MODELS) {
-    let r: Response;
+  // Returns null when this model cannot help and the next one should be tried.
+  const ask = async (m: string) => {
+    const t0 = Date.now();
     try {
-      r = await fetch(`${API}/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(40_000) });
-    } catch (e) { console.error(m, String(e)); continue; }
-    if (!r.ok) {
-      const t = await r.text(); console.error(m, r.status, t.slice(0, 500));
-      if (r.status === 401 || r.status === 403 || /API_KEY_INVALID/.test(t)) { saved = ''; throw new Oops(502, 'Google did not accept the AI key. If it is new, wait a minute and try again. Otherwise check GEMINI_API_KEY in the Vault.'); }
-      if (r.status === 429) full = true;
-      continue;
-    }
-    try {
+      const r = await fetch(`${API}/${m}:generateContent`, { method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(60_000) });
+      if (!r.ok) {
+        const t = await r.text(); console.error(m, r.status, t.slice(0, 500));
+        if (r.status === 401 || r.status === 403 || /API_KEY_INVALID/.test(t)) { saved = ''; throw new Oops(502, 'Google did not accept the AI key. If it is new, wait a minute and try again. Otherwise check GEMINI_API_KEY in the Vault.'); }
+        if (r.status === 429) full = true;
+        return null;
+      }
       const j = await r.json();
       const text = (j.candidates?.[0]?.content?.parts ?? []).filter((p: Any) => !p.thought).map((p: Any) => p.text ?? '').join('');
-      return tidy(JSON.parse(text));
-    } catch (e) { console.error(m, 'unreadable answer', String(e)); }
+      const out = { ...tidy(JSON.parse(text)), by: m, ms: Date.now() - t0 };
+      console.log(m, 'answered in', out.ms, 'ms');
+      return out;
+    } catch (e) { if (e instanceof Oops) throw e; console.error(m, Date.now() - t0, 'ms', String(e)); return null; }
+  };
+  // A slow model gets company after a while; the first good answer wins.
+  const going: Promise<Any>[] = [];
+  for (const m of MODELS) {
+    const p = ask(m); p.catch(() => {}); going.push(p);
+    const won = await Promise.race([Promise.any(going.map((q) => q.then((x) => x ?? Promise.reject(new Error('none'))))).catch(() => null), p, new Promise((r) => setTimeout(r, WAIT, null))]);
+    if (won) return won;
   }
+  for (const p of going) { const x = await p; if (x) return x; }
   throw full ? new Oops(429, 'The free AI limit is used up for now. Try again in a minute, or tomorrow.') : new Oops(502, 'The AI is not answering right now. Try again in a minute.');
 }
 
